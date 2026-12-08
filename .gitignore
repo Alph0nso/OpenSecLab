@@ -1,0 +1,36 @@
+
+# Virtual machine files and backups
+*.ova
+*.ovf
+*.vdi
+*.vmdk
+*.vhd
+*.vhdx
+*.sav
+
+# VirtualBox temporary files
+*.vbox-prev
+Snapshots/
+
+# Credentials and private keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa
+id_ed25519
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+
+# Raw packet captures (review before publishing selected samples)
+*.pcap
+*.pcapng
+
+# Operating system files
+Thumbs.db
+.DS_Store
+desktop.ini
