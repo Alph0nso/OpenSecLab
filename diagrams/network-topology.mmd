@@ -1,19 +1,21 @@
 
 flowchart TB
-    Internet((Internet))
+    INTERNET((Internet))
+    NAT["VirtualBox NAT"]
 
-    NAT["VirtualBox NAT<br/>10.0.2.0/24"]
+    R["Ubuntu-Lab<br/>Router"]
 
-    subgraph SERVER["Ubuntu Server - ubuntuvm"]
-        ETH0["enp0s3<br/>10.0.2.15"]
-        ETH1["enp0s8<br/>192.168.10.1"]
-    end
+    LAN["LAB-LAN<br/>192.168.10.0/24"]
+    DEV["LAB-DEV<br/>192.168.20.0/24"]
 
-    subgraph LAN["VirtualBox Internal Network - LAB-LAN"]
-        CLIENT["Ubuntu Client<br/>192.168.10.10"]
-    end
+    C1["Ubuntu Client 1<br/>192.168.10.10"]
+    C2["Ubuntu Client 2<br/>192.168.20.10"]
 
-    Internet <--> NAT
-    NAT <--> ETH0
-    ETH1 <--> LAN
-    LAN <--> CLIENT
+    INTERNET --- NAT
+    NAT ---|"enp0s3 · 10.0.2.15"| R
+
+    R ---|"enp0s8 · 192.168.10.1"| LAN
+    R ---|"enp0s9 · 192.168.20.1"| DEV
+
+    LAN --- C1
+    DEV --- C2
