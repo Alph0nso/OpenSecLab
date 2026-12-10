@@ -21,27 +21,30 @@ Rather than simply following tutorials, this project aims to understand how each
 |---|---|
 | Host OS | Windows 11 |
 | Virtualization | Oracle VirtualBox |
-| Main lab VM | Ubuntu Server 26.04.1 LTS |
+| Router VM | Ubuntu Server 26.04.1 LTS (Ubuntu-Lab) |
 | Client VM | Ubuntu |
 | Networking | NAT + Internal Network |
-| Main lab network | `192.168.10.0/24` |
+| Internal networks | `LAB-LAN` (`192.168.10.0/24`), `LAB-DEV` (`192.168.20.0/24`) |
 
 ### Network architecture
 
-The current lab uses two virtual machines connected through an isolated VirtualBox Internal Network.
+The current lab uses Ubuntu-Lab as a router between two isolated VirtualBox Internal Networks. Clients use static IPv4 addressing on each subnet.
 
-- **Ubuntu Server:** `192.168.10.1`
-- **Ubuntu Client:** `192.168.10.10`
-- **Internal Network:** `LAB-LAN`
-- **Internet connectivity:** VirtualBox NAT adapter on the server VM.
+- **Ubuntu-Lab external interface:** `enp0s3` — VirtualBox NAT (`10.0.2.15`)
+- **Ubuntu-Lab LAB-LAN interface:** `enp0s8` — `192.168.10.1/24`
+- **Ubuntu-Lab LAB-DEV interface:** `enp0s9` — `192.168.20.1/24`
+- **Ubuntu Client 1:** `192.168.10.10/24`, gateway `192.168.10.1`
+- **Ubuntu Client 2:** `192.168.20.10/24`, gateway `192.168.20.1`
+- **Forwarding policy:** default-deny; inter-subnet forwarding is blocked, while outbound internet access is allowed through NAT.
+- **Client DNS:** clients are configured to query `1.1.1.1` directly.
 
-The server also has a NAT interface for external connectivity. The internal lab network is separate from the host's normal network.
+IPv4 forwarding, NAT, and firewall rules were verified to persist after reboot. DNS packet capture confirmed a client query and response with `1.1.1.1` on the LAB-LAN interface. Internal DHCP, internal DNS, IPv6 forwarding, VLANs, and a management network are not part of Stage 1; DHCP is a possible future extension.
 
 ## Project roadmap
 
 | Stage | Focus | Status |
 |---|---|---|
-| 01 | Networking fundamentals and infrastructure | In progress |
+| 01 | Networking fundamentals and infrastructure | Complete |
 | 02 | Security monitoring and log analysis | Planned |
 | 03 | Scripting and automation | Planned |
 | 04 | Security integration and investigations | Planned |
@@ -56,7 +59,7 @@ Experiments and topics include:
 - ARP and ICMP
 - TCP and SSH
 - DNS resolution
-- DHCP
+- DHCP investigation (VirtualBox NAT); internal clients use static addressing
 - Routing and subnetting
 - Packet capture and analysis
 - Network troubleshooting

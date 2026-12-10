@@ -1,408 +1,126 @@
-\# Lab 05 — Inter-Subnet Routing and NAT
+# Lab 05 — Inter-Subnet Routing and NAT
 
+## 1. Objective
 
+Configure Ubuntu-Lab to route between two isolated virtual networks and provide controlled outbound internet access. Investigate IPv4 forwarding, NAT, DNS, firewall segmentation, and persistence.
 
-\## 1. Objective
-
-
-
-Configure an Ubuntu Server virtual machine to act as a router between two isolated virtual networks.
-
-
-
-Investigate inter-subnet communication, IPv4 forwarding, Network Address Translation (NAT), DNS configuration, and internet connectivity from both networks.
-
-
-
-\## 2. Environment
-
-
+## 2. Environment
 
 | Component | Configuration |
-
 |---|---|
-
 | Virtualization | Oracle VirtualBox |
-
 | Router | Ubuntu-Lab |
-
 | Router NAT interface | `enp0s3` — `10.0.2.15/24` |
-
 | Router LAB-LAN interface | `enp0s8` — `192.168.10.1/24` |
-
 | Router LAB-DEV interface | `enp0s9` — `192.168.20.1/24` |
-
 | LAB-LAN subnet | `192.168.10.0/24` |
-
 | LAB-DEV subnet | `192.168.20.0/24` |
+| Client 1 | `192.168.10.10/24`, gateway `192.168.10.1` |
+| Client 2 | `192.168.20.10/24`, gateway `192.168.20.1` |
+| Client addressing | Static on both internal networks |
+| Client DNS resolver | `1.1.1.1`, configured directly on clients |
+| FORWARD firewall | Default deny; inter-subnet forwarding blocked; outbound internet access allowed |
 
-| Client 1 | `192.168.10.10/24` |
+## 3. Experiment
 
-| Client 2 | `192.168.20.10/24` |
+### 3.1 Network configuration
 
-| DNS server | `1.1.1.1` |
+Two separate VirtualBox internal networks were configured: LAB-LAN (`192.168.10.0/24`) and LAB-DEV (`192.168.20.0/24`). Ubuntu-Lab has an interface on each network. Each client uses a static address and the corresponding router interface as its gateway. DHCP is not configured for the internal networks.
 
+Netplan was used to configure static addresses, default routes, and the client DNS resolver.
 
+### 3.2 IPv4 forwarding
 
-\## 3. Experiment
-
-
-
-\### 3.1 Network configuration
-
-
-
-Two separate internal networks were created in VirtualBox:
-
-
-
-\- LAB-LAN: `192.168.10.0/24`
-
-\- LAB-DEV: `192.168.20.0/24`
-
-
-
-Ubuntu-Lab was configured with an interface connected to each network.
-
-
-
-Each client received a static IP address and a default gateway pointing to its respective router interface.
-
-
-
-Client 1:
-
-\- IP: `192.168.10.10/24`
-
-\- Gateway: `192.168.10.1`
-
-
-
-Client 2:
-
-\- IP: `192.168.20.10/24`
-
-\- Gateway: `192.168.20.1`
-
-
-
-Netplan was used to configure the static addresses, default routes, and DNS servers.
-
-
-
-\### 3.2 IPv4 forwarding
-
-
-
-IPv4 forwarding was enabled on Ubuntu-Lab:
-
-
-
-```bash
-
-sudo sysctl -w net.ipv4.ip\_forward=1
-
-```
-
-
-
-The setting was made persistent using:
-
-
-
-```text
-
-/etc/sysctl.d/99-openseclab-router.conf
-
-```
-
-
-
-Configuration:
-
-
+IPv4 forwarding was enabled on Ubuntu-Lab and made persistent in `/etc/sysctl.d/99-openseclab-router.conf`:
 
 ```ini
-
-net.ipv4.ip\_forward=1
-
+net.ipv4.ip_forward=1
 ```
 
+The setting was applied with `sudo sysctl --system`.
 
+### 3.3 Firewall and outbound NAT
 
-The configuration was applied using:
-
-
-
-```bash
-
-sudo sysctl --system
-
-```
-
-
-
-\### 3.3 Network Address Translation
-
-
-
-A NAT masquerading rule was added to the router:
-
-
+The FORWARD firewall uses a default-deny policy. Forwarding between LAB-LAN and LAB-DEV is blocked, while outbound internet forwarding is allowed. NAT masquerading on `enp0s3` lets internal clients access the internet through Ubuntu-Lab:
 
 ```bash
-
 sudo iptables -t nat -A POSTROUTING -o enp0s3 -j MASQUERADE
-
 ```
 
+`iptables-persistent` preserves firewall rules across reboots. The rules were saved with `sudo netfilter-persistent save` and the saved IPv4 rules are in `/etc/iptables/rules.v4`.
 
+### 3.4 Connectivity and DNS validation
 
-This allows traffic from the internal networks to use the router's external interface when accessing the internet.
+Internet connectivity was verified from both clients with `ping -c 4 8.8.8.8`. DNS resolution was verified with `ping -c 4 google.com`. Each client is configured to query `1.1.1.1` directly.
 
+The firewall blocks forwarding between LAB-LAN and LAB-DEV. Inter-subnet client communication is not an allowed Stage 1 path.
 
+### 3.5 SSH jump-host access
 
-The `iptables-persistent` package was installed to preserve firewall rules across reboots.
-
-
-
-The rules were saved using:
-
-
-
-```bash
-
-sudo netfilter-persistent save
-
-```
-
-
-
-The saved configuration was verified in:
-
-
-
-```text
-
-/etc/iptables/rules.v4
-
-```
-
-
-
-\### 3.4 Connectivity testing
-
-
-
-Internet connectivity was tested from both clients using:
-
-
-
-```bash
-
-ping -c 4 8.8.8.8
-
-```
-
-
-
-DNS resolution and connectivity were tested using:
-
-
-
-```bash
-
-ping -c 4 google.com
-
-```
-
-
-
-Inter-subnet communication was tested from Client 1 to Client 2:
-
-
-
-```bash
-
-ping -c 4 192.168.20.10
-
-```
-
-
-
-\### 3.5 SSH jump-host access
-
-
-
-SSH access to both clients was tested from the Windows host through Ubuntu-Lab.
-
-
-
-Client 1:
-
-
+SSH access from the Windows host through Ubuntu-Lab to both clients was recorded as successful. The documented commands are:
 
 ```powershell
-
 ssh -J ubuntu@127.0.0.1:2222 ubuntu2@192.168.10.10
-
-```
-
-
-
-Client 2:
-
-
-
-```powershell
-
 ssh -J ubuntu@127.0.0.1:2222 ubuntu2@192.168.20.10
-
 ```
 
+### 3.6 Packet-capture validation
 
+DNS traffic was captured on Ubuntu-Lab's LAB-LAN interface (`enp0s8`) while Ubuntu-Client queried `1.1.1.1`. The capture showed a query from `192.168.10.10` to `1.1.1.1:53` and the corresponding reply from `1.1.1.1:53` to the client. Because capture was taken on the LAN interface, it shows the client address before outbound NAT.
 
-This uses Ubuntu-Lab as an SSH jump host to reach machines on the internal networks.
-
-
-
-\## 4. Observations
-
-
-
-\- Both internal networks were configured with separate subnets.
-
-\- Ubuntu-Lab successfully routed traffic between the two networks.
-
-\- IPv4 forwarding remained enabled after reboot.
-
-\- The NAT masquerading rule was restored after reboot.
-
-\- Client 1 successfully reached `8.8.8.8` with 0% packet loss.
-
-\- Client 2 successfully reached `8.8.8.8` with 0% packet loss.
-
-\- Both clients successfully resolved and reached `google.com`.
-
-\- Client 1 successfully communicated with Client 2 across the two subnets.
-
-\- SSH access from Windows to both clients through Ubuntu-Lab was successful.
-
-
-
-\## 5. Technical explanation
-
-
-
-\### IPv4 forwarding
-
-
-
-A router forwards IP packets between different networks.
-
-
-
-Linux systems normally do not forward IPv4 packets between interfaces unless IP forwarding is enabled.
-
-
-
-The setting:
-
-
+Representative lines from the capture:
 
 ```text
-
-net.ipv4.ip\_forward = 1
-
+192.168.10.10.36734 > 1.1.1.1.53: 13333+ A? google.com.
+1.1.1.1.53 > 192.168.10.10.36734: 13333 1/0/0 A 142.251.221.174
+192.168.10.10.44343 > 1.1.1.1.53: 58520+ AAAA? google.com.
+1.1.1.1.53 > 192.168.10.10.44343: 58520 1/0/0 AAAA 2404:6800:4007:830::200e
 ```
 
+## 4. Observations
 
+- LAB-LAN and LAB-DEV use separate `/24` subnets with static client addresses.
+- IPv4 forwarding was enabled on Ubuntu-Lab.
+- The default-deny FORWARD firewall blocks inter-subnet forwarding and allows outbound internet access.
+- Both clients reached `8.8.8.8` with no packet loss in the recorded check.
+- Both clients resolved `google.com` using `1.1.1.1`.
+- DNS packet capture on `enp0s8` showed the query and response before NAT.
+- IPv4 forwarding, NAT, and firewall configuration persisted after a router reboot.
+- SSH access to both clients through Ubuntu-Lab was recorded as successful.
 
-allows Ubuntu-Lab to perform this function.
+## 5. Technical explanation
 
+### IPv4 forwarding
 
+Linux does not normally forward IPv4 packets between interfaces unless forwarding is enabled. `net.ipv4.ip_forward=1` allows Ubuntu-Lab to route between interfaces, subject to its FORWARD firewall policy.
 
-\### Default gateway
+### Default gateway
 
+A default gateway is the next hop for destinations outside a client's local subnet. Client 1 uses `192.168.10.1`; Client 2 uses `192.168.20.1`.
 
+### Firewall and NAT
 
-A default gateway is the next-hop router used when a destination is outside the local subnet.
+The default-deny FORWARD policy blocks traffic routed between the internal subnets. Permitted outbound traffic can leave through `enp0s3`, where masquerading uses the router's external interface address. Return traffic is handled by connection tracking.
 
+### DNS and packet capture
 
+Clients send DNS requests directly to `1.1.1.1`; Ubuntu-Lab routes and NATs that traffic but does not act as their DNS server. Capturing on `enp0s8` shows the request before outbound NAT, so its source remains `192.168.10.10`.
 
-Client 1 uses `192.168.10.1`, while Client 2 uses `192.168.20.1`.
+## 6. Conclusion
 
+Ubuntu-Lab routes traffic from two isolated internal subnets toward the internet. IPv4 forwarding, outbound NAT, and a default-deny FORWARD firewall provide internet access while blocking inter-subnet forwarding. Static client addressing and direct DNS use of `1.1.1.1` were documented. Forwarding, NAT, and firewall persistence were verified after reboot, and DNS packet capture showed the client query and response.
 
+## 7. Learning outcomes
 
-\### Network Address Translation
+- Configured static IPv4 addresses and default gateways using Netplan.
+- Enabled persistent IPv4 forwarding.
+- Configured outbound NAT and a default-deny forwarding policy.
+- Documented inter-subnet blocking while permitting internet access.
+- Verified internet connectivity and DNS through `1.1.1.1`.
+- Validated DNS packet flow with tcpdump and identified the capture point before NAT.
+- Verified forwarding, NAT, and firewall persistence after reboot.
+- Kept internal DHCP, internal DNS, IPv6 forwarding, VLANs, and a management network as future extensions.
 
+---
 
-
-NAT modifies packet addressing as traffic leaves the internal network.
-
-
-
-Masquerading is a form of source NAT that uses the outgoing interface's current IP address.
-
-
-
-This allows both internal networks to access external networks through Ubuntu-Lab.
-
-
-
-\### SSH jump host
-
-
-
-An SSH jump host provides an intermediate connection point to reach another machine.
-
-
-
-In this experiment, Ubuntu-Lab provides SSH access to both internal clients without requiring direct external access to their SSH services.
-
-
-
-\## 6. Conclusion
-
-
-
-The experiment successfully demonstrated how an Ubuntu Server can operate as a router between two isolated virtual networks.
-
-
-
-IPv4 forwarding and NAT enabled inter-subnet communication and internet access from both client networks.
-
-
-
-Persistent configuration was also implemented and verified for the router's forwarding and NAT settings after reboot.
-
-
-
-\## 7. Learning outcomes
-
-
-
-\- Learned how routers forward packets between different subnets.
-
-\- Configured static IP addresses and default gateways using Netplan.
-
-\- Enabled persistent IPv4 forwarding.
-
-\- Configured NAT masquerading using iptables.
-
-\- Used iptables-persistent to preserve NAT rules across reboots.
-
-\- Tested internet connectivity and DNS resolution.
-
-\- Established SSH connections through a jump host.
-
-\- Understood how multiple virtual networks can communicate through a Linux router.
-
-
-
-\---
-
-
-
-\*This report documents an experiment conducted in the OpenSecLab virtual network environment.\*
-
+*This report documents an experiment conducted in the OpenSecLab virtual network environment.*
