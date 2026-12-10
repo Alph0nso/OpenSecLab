@@ -22,7 +22,7 @@ Rather than simply following tutorials, this project aims to understand how each
 | Host OS | Windows 11 |
 | Virtualization | Oracle VirtualBox |
 | Router VM | Ubuntu Server 26.04.1 LTS (Ubuntu-Lab) |
-| Client VM | Ubuntu |
+| Client VM | Ubuntu Server 26.04.1 LTS |
 | Networking | NAT + Internal Network |
 | Internal networks | `LAB-LAN` (`192.168.10.0/24`), `LAB-DEV` (`192.168.20.0/24`) |
 
