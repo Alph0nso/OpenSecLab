@@ -19,7 +19,8 @@ flowchart TB
     LAN --- C1
     DEV --- C2
 
-    LAN -. "Inter-subnet forwarding blocked by default-deny policy" .- DEV
+    POLICY["FORWARD policy<br/>Default deny<br/>LAB-LAN to LAB-DEV: blocked<br/>Outbound internet: allowed"]
+    R -. "Applies to forwarded traffic" .- POLICY
 
     DNS["Client DNS: 1.1.1.1"]
     C1 -. "Directly configured resolver" .- DNS
