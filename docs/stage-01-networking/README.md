@@ -148,6 +148,11 @@ Known limitations and features not yet implemented include:
 
 These are potential future extensions rather than failures of the current implementation.
 
+## 11. Technical Documentation
+ 
+ - [Network addressing](network-addressing.md)
+ - [Routing](routing.md)
+
 ## 11. Future Development
 
 Stage 1 provides the network foundation for subsequent OpenSecLab development.
