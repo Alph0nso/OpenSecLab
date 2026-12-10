@@ -152,6 +152,7 @@ These are potential future extensions rather than failures of the current implem
  
  - [Network addressing](network-addressing.md)
  - [Routing](routing.md)
+ - [Firewall](firewall.md)
 
 ## 11. Future Development
 
