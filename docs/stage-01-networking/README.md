@@ -148,13 +148,18 @@ Known limitations and features not yet implemented include:
 
 These are potential future extensions rather than failures of the current implementation.
 
-## 11. Technical Documentation
- 
- - [Network addressing](network-addressing.md)
- - [Routing](routing.md)
- - [Firewall](firewall.md)
+## 11. Knowledge-base
 
-## 11. Future Development
+- [Network addressing](network-addressing.md)
+- [Routing](routing.md)
+- [Firewall](firewall.md)
+- [NAT](nat.md)
+- [DNS](dns.md)
+- [DHCP](dhcp.md)
+- [Network segmentation](network-segmentation.md)
+- [Configuration persistence](persistence.md)
+
+## 12. Future Development
 
 Stage 1 provides the network foundation for subsequent OpenSecLab development.
 
@@ -166,7 +171,7 @@ Future stages will build on this infrastructure by introducing:
 - Network and system automation.
 - Integrated security monitoring and incident-response workflows.
 
-## 12. Related Documentation
+## 13. Related Documentation
 
 - [Network Architecture and Implementation](../architecture/topology.md)
 - [Network Topology Diagram](../../diagrams/network-topology.mmd)
