@@ -1,106 +1,248 @@
 # OpenSecLab
+### Enterprise Network Engineering & Cybersecurity Laboratory
 
-**A hands-on networking and cybersecurity home lab.**
+OpenSecLab is a self-built enterprise network and cybersecurity laboratory designed to simulate the infrastructure, networking, and security operations of a modern organization.
 
-OpenSecLab is a practical learning project focused on understanding computer networks, building isolated lab environments, exploring network protocols, and developing cybersecurity skills through documented experiments.
+The project focuses on designing, implementing, securing, monitoring, and maintaining an interconnected enterprise environment using open-source technologies and locally hosted virtual machines.
 
-Rather than simply following tutorials, this project aims to understand how each component works, observe its behaviour, and document the findings.
+It combines practical network engineering with cybersecurity operations, providing a platform for experimenting with enterprise architecture, network segmentation, perimeter security, infrastructure services, centralized monitoring, and security investigation.
 
-## Project objectives
+**This is an evolving engineering project. Its architecture is designed, implemented, tested, and documented incrementally.**
 
-- Build and understand a virtual network environment.
-- Study networking fundamentals and common protocols.
-- Capture and analyze network traffic.
-- Learn security monitoring and log analysis.
-- Develop scripting and automation skills.
-- Document practical experiments and technical findings.
+---
 
-## Lab environment
+## Project Objectives
 
-| Component | Details |
-|---|---|
-| Host OS | Windows 11 |
-| Virtualization | Oracle VirtualBox |
-| Router VM | Ubuntu Server 26.04.1 LTS (Ubuntu-Lab) |
-| Client VM | Ubuntu Server 26.04.1 LTS |
-| Networking | NAT + Internal Network |
-| Internal networks | `LAB-LAN` (`192.168.10.0/24`), `LAB-DEV` (`192.168.20.0/24`) |
+The primary objectives are to:
 
-### Network architecture
+- Design a realistic enterprise network architecture.
+- Implement VLAN-based network segmentation.
+- Deploy and configure an enterprise perimeter firewall.
+- Build isolated DMZ and internal server environments.
+- Establish centralized network infrastructure services.
+- Implement controlled administrative access.
+- Deploy centralized security monitoring.
+- Integrate network intrusion detection and prevention.
+- Develop infrastructure automation and backup procedures.
+- Perform security validation and documented investigations.
 
-The current lab uses Ubuntu-Lab as a router between two isolated VirtualBox Internal Networks. Clients use static IPv4 addressing on each subnet.
+The project emphasizes understanding how enterprise systems interact rather than simply installing individual technologies.
 
-- **Ubuntu-Lab external interface:** `enp0s3` — VirtualBox NAT (`10.0.2.15`)
-- **Ubuntu-Lab LAB-LAN interface:** `enp0s8` — `192.168.10.1/24`
-- **Ubuntu-Lab LAB-DEV interface:** `enp0s9` — `192.168.20.1/24`
-- **Ubuntu Client 1:** `192.168.10.10/24`, gateway `192.168.10.1`
-- **Ubuntu Client 2:** `192.168.20.10/24`, gateway `192.168.20.1`
-- **Forwarding policy:** default-deny; inter-subnet forwarding is blocked, while outbound internet access is allowed through NAT.
-- **Client DNS:** clients are configured to query `1.1.1.1` directly.
+---
 
-IPv4 forwarding, NAT, and firewall rules were verified to persist after reboot. DNS packet capture confirmed a client query and response with `1.1.1.1` on the LAB-LAN interface. Internal DHCP, internal DNS, IPv6 forwarding, VLANs, and a management network are not part of Stage 1; DHCP is a possible future extension.
+## Architecture Overview
 
-## Project roadmap
+The target environment is designed around a centralized firewall, VLAN-aware switching, and dedicated network security zones.
 
-| Stage | Focus | Status |
+### Network Zones
+
+| VLAN | Zone | Subnet | Purpose |
+|---|---|---|---|
+| 10 | LAN | `192.168.10.0/24` | Employee endpoints |
+| 20 | DEV | `192.168.20.0/24` | Development systems |
+| 30 | DMZ | `192.168.30.0/24` | Externally facing services |
+| 40 | MGMT | `192.168.40.0/24` | Infrastructure administration |
+| 50 | SERVER | `192.168.50.0/24` | Internal infrastructure |
+| 60 | SOC | `192.168.60.0/24` | Security monitoring |
+
+All VLAN gateways are intended to reside on OPNsense.
+
+### Core Architecture Components
+
+| Component | Technology | Responsibility |
 |---|---|---|
-| 01 | Networking fundamentals and infrastructure | Complete |
-| 02 | Security monitoring and log analysis | Planned |
-| 03 | Scripting and automation | Planned |
-| 04 | Security integration and investigations | Planned |
+| Perimeter Firewall | OPNsense | Routing, firewall policies and NAT |
+| Layer 2 Switching | Linux Bridge | VLAN-aware switching |
+| Network IDS/IPS | Suricata | Network traffic inspection |
+| SIEM | Wazuh | Centralized security monitoring |
+| Infrastructure Servers | Ubuntu Server | Internal network services |
+| Identity Management | Active Directory / FreeIPA | Centralized identity |
+| Automation | Ansible | Infrastructure configuration |
+| Virtualization | VirtualBox | Virtual laboratory environment |
 
-## Stage 01 - Networking fundamentals
+These are target components. Their implementation status is tracked through the project roadmap.
 
-Experiments and topics include:
+---
 
-- Network interfaces and IP addressing
-- Ethernet and MAC addresses
-- LAN switching concepts
-- ARP and ICMP
-- TCP and SSH
-- DNS resolution
-- DHCP investigation (VirtualBox NAT); internal clients use static addressing
-- Routing and subnetting
-- Packet capture and analysis
-- Network troubleshooting
+## Security Design Principles
 
-Each completed experiment will be documented with its objective, setup, observations, explanation, and conclusions.
+OpenSecLab follows these architectural principles:
 
-## Repository structure
+**Network Segmentation**
+
+Separate organizational systems according to their responsibilities and security requirements.
+
+**Least Privilege**
+
+Permit only the communication required for legitimate business functions.
+
+**Default Deny**
+
+Inter-zone communication is denied unless explicitly authorized.
+
+**Defense in Depth**
+
+Use multiple complementary security controls across network and endpoint layers.
+
+**Centralized Monitoring**
+
+Collect relevant security events for investigation and analysis.
+
+**Controlled Administration**
+
+Separate administrative access from ordinary user traffic.
+
+**Verification**
+
+Validate security controls through repeatable tests and supporting evidence.
+
+---
+
+## Project Roadmap
+
+| Phase | Project Area | Status |
+|---|---|---|
+| 00 | Project Foundation | In Progress |
+| 01 | Enterprise Architecture Design | Planned |
+| 02 | Virtual Network Infrastructure | Planned |
+| 03 | OPNsense Perimeter Security | Planned |
+| 04 | Internal Infrastructure Services | Planned |
+| 05 | Enterprise Server Infrastructure | Planned |
+| 06 | Management and Identity Infrastructure | Planned |
+| 07 | Security Operations Center | Planned |
+| 08 | Network IDS/IPS Integration | Planned |
+| 09 | Automation and Resilience | Planned |
+| 10 | Security Validation and Investigations | Planned |
+| 11 | Advanced Enterprise Extensions | Planned |
+| 12 | Final Capstone and Portfolio | Planned |
+
+The roadmap represents the intended development direction, not a claim that these systems have already been deployed.
+
+---
+
+## Repository Structure
 
 ```text
 OpenSecLab/
-|-- README.md
-|-- .gitignore
-|-- configs/
-|-- diagrams/
-|-- docs/
-|   |-- architecture/
-|   |-- fundamentals/
-|-- labs/
-|   |-- stage-01-networking/
-|   |-- stage-02-security-monitoring/
-|   |-- stage-03-automation/
-|   |-- stage-04-security-integration/
-|-- screenshots/
-|-- scripts/
+│
+├── README.md
+├── architecture/
+├── infrastructure/
+├── security/
+├── labs/
+├── documentation/
+├── evidence/
+├── reports/
+└── history/
 ```
 
-## Documentation principles
+Each directory has a specific responsibility:
 
-Every experiment should explain:
+| Directory | Contents |
+|---|---|
+| `architecture/` | Network topology, addressing and design |
+| `infrastructure/` | Firewall, switching, servers and endpoints |
+| `security/` | SIEM, IDS/IPS and security controls |
+| `labs/` | Practical experiments and validation procedures |
+| `documentation/` | Technical explanations and implementation guides |
+| `evidence/` | Screenshots, configuration extracts and test outputs |
+| `reports/` | Investigations, validation and project reports |
+| `history/` | Original project history and architectural evolution |
 
-1. What is being investigated?
-2. Why does it matter?
-3. How was the lab configured?
-4. What was observed?
-5. What do the results mean?
-6. What did the experiment teach?
+---
 
-## Project philosophy
+## Documentation and Evidence
 
-The goal is not just to make things work. It is to understand why they work.
+Every major implementation should be documented.
 
-This is an evolving educational project. Its documentation and capabilities will grow as new stages are completed.
+Technical documentation should explain:
 
-**All experiments are conducted in my own lab environment or on systems for which I have authorization.**
+1. What the component does.
+2. Why it is required.
+3. How it is integrated into the architecture.
+4. How it is configured.
+5. How its functionality is validated.
+6. What problems were encountered and how they were resolved.
+
+Evidence should support implementation claims.
+
+Examples include:
+
+- Network topology diagrams.
+- Interface and VLAN configurations.
+- Firewall rule screenshots.
+- Connectivity test results.
+- Packet captures.
+- Security alerts.
+- Investigation results.
+- Service health information.
+
+Sensitive information such as credentials, private keys and personal data must never be published.
+
+---
+
+## Technology Stack
+
+The intended technology stack includes:
+
+- **Virtualization:** Oracle VirtualBox
+- **Firewall:** OPNsense
+- **Switching:** Linux Bridge
+- **Operating Systems:** Ubuntu Server and Windows
+- **Network IDS/IPS:** Suricata
+- **SIEM:** Wazuh
+- **Identity Management:** Active Directory / FreeIPA
+- **Automation:** Ansible
+- **Documentation:** Markdown
+- **Architecture Diagrams:** Mermaid
+- **Version Control:** Git
+
+Technology choices may evolve as implementation requirements are validated.
+
+---
+
+## Project Evolution
+
+OpenSecLab originated as a Linux-based networking laboratory.
+
+The original implementation focused on learning and demonstrating:
+
+- IP addressing.
+- Routing.
+- IPv4 forwarding.
+- Firewall configuration.
+- Network segmentation.
+- NAT.
+- DNS and DHCP investigation.
+
+As the project developed, its objectives expanded towards a more comprehensive enterprise network and cybersecurity environment.
+
+The new architecture represents a deliberate redesign based on the knowledge gained from the original implementation.
+
+The original work and development history are preserved in this repository.
+
+See: [`history/original-project.md`](history/original-project.md)
+
+---
+
+## Project Philosophy
+
+OpenSecLab is intended to be a practical engineering environment, not a collection of installed tools.
+
+Every major component should have a clear architectural purpose.
+
+Every network connection should have a reason.
+
+Every security policy should be validated.
+
+Every important implementation should have supporting evidence.
+
+The ultimate goal is to build an environment that can be understood, tested, maintained, and demonstrated as a coherent enterprise system.
+
+---
+
+## Repository
+
+**GitHub:** [Alph0nso/OpenSecLab](https://github.com/Alph0nso/OpenSecLab)
+
+OpenSecLab is an ongoing personal engineering and learning project.
