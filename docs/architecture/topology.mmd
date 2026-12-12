@@ -1,0 +1,88 @@
+flowchart TB
+
+    INTERNET((Internet))
+    NAT["VirtualBox NAT Network<br/>OSL-WAN"]
+
+    FW["OPNsense Firewall<br/>WAN / NAT / VLAN Gateways<br/>Inter-VLAN Firewall"]
+
+    IDS["Suricata IDS/IPS<br/>Integrated with OPNsense<br/>Selected Traffic Inspection"]
+
+    SWITCH["Linux Layer 2 Switch<br/>VLAN-Aware Bridge<br/>802.1Q Trunk"]
+
+    INTERNET --> NAT
+    NAT --> FW
+    FW --- IDS
+    FW <-->|802.1Q Tagged Trunk<br/>VLANs 10,20,30,40,50,60| SWITCH
+
+    subgraph VLAN10["VLAN 10 — LAN | 192.168.10.0/24"]
+        LAN_CLIENT["Ubuntu-Client<br/>192.168.10.10"]
+    end
+
+    subgraph VLAN20["VLAN 20 — DEV | 192.168.20.0/24"]
+        DEV_CLIENT["Ubuntu-Dev<br/>192.168.20.10"]
+    end
+
+    subgraph VLAN30["VLAN 30 — DMZ | 192.168.30.0/24"]
+        WEB["Ubuntu-Web<br/>192.168.30.10"]
+        PROXY["Ubuntu-Proxy<br/>192.168.30.20"]
+        WEB --> PROXY
+    end
+
+    subgraph VLAN40["VLAN 40 — MGMT | 192.168.40.0/24"]
+        ADMIN["Admin-Workstation<br/>192.168.40.10"]
+        JUMP["Ubuntu-Jump<br/>192.168.40.20"]
+    end
+
+    subgraph VLAN50["VLAN 50 — SERVER | 192.168.50.0/24"]
+        CORE["Ubuntu-Core<br/>192.168.50.10<br/>DNS / DHCP / NTP"]
+        APP["Ubuntu-App<br/>192.168.50.20"]
+        DB["Ubuntu-DB<br/>192.168.50.30"]
+        APP --> DB
+    end
+
+    subgraph VLAN60["VLAN 60 — SOC | 192.168.60.0/24"]
+        WAZUH["Wazuh All-in-One<br/>192.168.60.10<br/>Manager / Indexer / Dashboard"]
+    end
+
+    SWITCH --- LAN_CLIENT
+    SWITCH --- DEV_CLIENT
+    SWITCH --- WEB
+    SWITCH --- PROXY
+    SWITCH --- ADMIN
+    SWITCH --- JUMP
+    SWITCH --- CORE
+    SWITCH --- APP
+    SWITCH --- DB
+    SWITCH --- WAZUH
+
+    LAN_CLIENT -.->|Approved application traffic| PROXY
+    PROXY -.->|Approved backend traffic| APP
+    APP -.->|Approved database traffic| DB
+
+    ADMIN -.->|Authorized administration| FW
+    ADMIN -.->|Authorized administration| JUMP
+    JUMP -.->|Approved server management| CORE
+    JUMP -.->|Approved server management| APP
+
+    LAN_CLIENT -.->|Endpoint telemetry| WAZUH
+    DEV_CLIENT -.->|Endpoint telemetry| WAZUH
+    WEB -.->|Endpoint telemetry| WAZUH
+    PROXY -.->|Endpoint telemetry| WAZUH
+    CORE -.->|Endpoint telemetry| WAZUH
+    APP -.->|Endpoint telemetry| WAZUH
+    DB -.->|Endpoint telemetry| WAZUH
+
+    FW -.->|Firewall logs| WAZUH
+    IDS -.->|Detection alerts| WAZUH
+
+    classDef firewall fill:#f4cccc,stroke:#990000,color:#000;
+    classDef security fill:#fce5cd,stroke:#b45f06,color:#000;
+    classDef network fill:#cfe2f3,stroke:#073763,color:#000;
+    classDef endpoint fill:#d9ead3,stroke:#38761d,color:#000;
+    classDef monitoring fill:#d9d2e9,stroke:#674ea7,color:#000;
+
+    class FW firewall;
+    class IDS security;
+    class SWITCH network;
+    class LAN_CLIENT,DEV_CLIENT,WEB,PROXY,ADMIN,JUMP,CORE,APP,DB endpoint;
+    class WAZUH monitoring;
