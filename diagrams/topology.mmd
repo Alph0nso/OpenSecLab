@@ -86,23 +86,3 @@ flowchart TB
     class SWITCH network;
     class LAN_CLIENT,DEV_CLIENT,WEB,PROXY,ADMIN,JUMP,CORE,APP,DB endpoint;
     class WAZUH monitoring;
-
-
-#### Diagram Notes
-##
-##- Solid lines represent network connectivity.
-##- Dashed lines represent logical application, administration, or telemetry flows.
-##- The Linux switch operates at Layer 2.
-##- OPNsense owns the Layer 3 gateways and inter-VLAN firewall policies.
-##- Suricata is integrated with OPNsense; it is not a separate routing hop.
-##- Wazuh receives security telemetry and does not forward ordinary application traffic.
-##- Application and database systems are separate hosts.
-##- The diagram represents the intended architecture, not a completed deployment.
-##
-#### Implementation Caveats
-##
-##The Linux VLAN-aware bridge and VirtualBox trunk arrangement must be validated before full deployment.
-##
-##Suricata visibility must be verified for the selected traffic paths.
-##
-##The proposed Ubuntu-Core DHCP role remains subject to the DHCP and relay design decision.
