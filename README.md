@@ -62,6 +62,18 @@ All VLAN gateways are intended to reside on OPNsense.
 
 These are target components. Their implementation status is tracked through the project roadmap.
 
+### Architecture Documentation
+
+The architecture directory contains the current design specifications:
+
+- [Architecture Overview](architecture/README.md)
+- [Network Topology](architecture/topology.md)
+- [IP Addressing Plan](architecture/ip-addressing.md)
+- [Network Zones](architecture/network-zones.md)
+- [Security Architecture](architecture/security-architecture.md)
+- [Communication Matrix](architecture/communication-matrix.md)
+- [Topology Diagram Source](architecture/topology.mmd)
+
 ---
 
 ## Security Design Principles
@@ -126,32 +138,51 @@ The roadmap represents the intended development direction, not a claim that thes
 OpenSecLab/
 │
 ├── README.md
+│
 ├── architecture/
-├── infrastructure/
-├── security/
-├── labs/
-├── documentation/
-├── evidence/
-├── reports/
+│   ├── README.md
+│   ├── topology.md
+│   ├── topology.mmd
+│   ├── ip-addressing.md
+│   ├── network-zones.md
+│   ├── security-architecture.md
+│   └── communication-matrix.md
+│
+├── implementation/
+│
+├── validation/
+│
+├── configs/
+│
+├── scripts/
+│
+├── screenshots/
+│
 └── history/
+    ├── original-project.md
+    └── generation-1/
+        ├── diagrams/
+        ├── documentation/
+        └── labs/
 ```
 
-Each directory has a specific responsibility:
+### Directory Responsibilities
 
-| Directory | Contents |
+| Directory | Responsibility |
 |---|---|
-| `architecture/` | Network topology, addressing and design |
-| `infrastructure/` | Firewall, switching, servers and endpoints |
-| `security/` | SIEM, IDS/IPS and security controls |
-| `labs/` | Practical experiments and validation procedures |
-| `documentation/` | Technical explanations and implementation guides |
-| `evidence/` | Screenshots, configuration extracts and test outputs |
-| `reports/` | Investigations, validation and project reports |
-| `history/` | Original project history and architectural evolution |
+| `architecture/` | Network topology, addressing and architectural design |
+| `implementation/` | Deployment procedures and implementation documentation |
+| `validation/` | Repeatable tests and verification results |
+| `configs/` | Relevant infrastructure configuration files |
+| `scripts/` | Automation and utility scripts |
+| `screenshots/` | Visual implementation evidence |
+| `history/` | Previous architecture, documentation and project evolution |
+
+The repository separates architectural design, practical implementation, validation, and historical material.
 
 ---
 
-## Documentation and Evidence
+## Implementation and Evidence
 
 Every major implementation should be documented.
 
@@ -159,7 +190,7 @@ Technical documentation should explain:
 
 1. What the component does.
 2. Why it is required.
-3. How it is integrated into the architecture.
+3. How it integrates into the architecture.
 4. How it is configured.
 5. How its functionality is validated.
 6. What problems were encountered and how they were resolved.
@@ -221,7 +252,7 @@ The new architecture represents a deliberate redesign based on the knowledge gai
 
 The original work and development history are preserved in this repository.
 
-See: [`history/original-project.md`](history/original-project.md)
+See [Original Project History](history/original-project.md).
 
 ---
 
