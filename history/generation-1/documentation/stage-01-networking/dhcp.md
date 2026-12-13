@@ -185,5 +185,5 @@ Any future DHCP service would need to be tested independently on the intended in
 - [Stage 1 Overview](README.md)
 - [Network Addressing](network-addressing.md)
 - [IP Routing](routing.md)
-- [Network Architecture](../architecture/topology.md)
+- [Historical project architecture](../../../original-project.md)
 - [DHCP Investigation Lab Record](../../labs/stage-01-networking/04-dhcp-investigation.md)
