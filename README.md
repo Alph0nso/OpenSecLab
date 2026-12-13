@@ -1,8 +1,6 @@
 # OpenSecLab
 
-OpenSecLab is a clean-slate enterprise network and defensive security lab. The goal is to design and build a complete, segmented organization network with controlled user and remote access, perimeter security, a DMZ, application tiers, identity services, privileged administration, centralized monitoring, and cloud/third-party integration.
-
-The network diagram and layered scope are informed by [Understanding a Complete Network Diagram](https://www.linkedin.com/posts/karishma-shaik-b25666220_understanding-a-complete-network-diagram-activity-7413912341718790144-V087/). That post is a reference for the kinds of layers to include; this repository defines the project’s own proposed design.
+OpenSecLab is my amateur, self-directed project for learning networking and cybersecurity before university. I’m using it to study how an enterprise-style network is designed, built, secured, and documented in a VirtualBox lab. It is a learning project, not a production network or a claim of professional experience.
 
 ## Current status
 
