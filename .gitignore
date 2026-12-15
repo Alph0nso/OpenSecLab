@@ -2,6 +2,8 @@
 # Virtual machine files and backups
 *.ova
 *.ovf
+*.iso
+*.vbox
 *.vdi
 *.vmdk
 *.vhd
@@ -10,6 +12,8 @@
 
 # VirtualBox temporary files
 *.vbox-prev
+*.vbox-tmp
+*.nvram
 Snapshots/
 
 # Credentials and private keys

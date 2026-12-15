@@ -1,354 +1,58 @@
-# OpenSecLab Security Architecture
+# Security Architecture
 
-## 1. Purpose
+**Status: proposed enterprise lab design.** Security capabilities are staged; naming a tool in the design does not mean it is installed or effective.
 
-This document defines the security architecture of OpenSecLab.
+## Perimeter and network enforcement
 
-It describes the security technologies, their responsibilities, integration points, and the principles used to protect the enterprise environment.
+- OPNsense is the routed boundary between WAN, VPN pools, and internal VLANs. The Layer 2 switch carries VLANs and does not route around the firewall.
+- Default deny applies between zones. Publish only the reverse proxy/load-balancer entry point from the internet.
+- Apply outbound controls to servers and DMZ systems; allow-list third-party integrations where practical.
+- The initial lab may use a single firewall and switch. This creates single points of failure and must not be described as high availability.
 
-The architecture follows a defense-in-depth approach, combining network security, endpoint monitoring, centralized logging, and controlled administrative access.
+## Remote and privileged access
 
-> **Status:** Proposed design. Security components and integrations will be implemented and validated incrementally.
+- Separate user remote access from administrator access using distinct VPN pools and rules.
+- Require MFA for remote access where supported by the selected VPN and identity integration.
+- User VPN sessions reach approved applications only. Admin sessions reach a PAW, then a jump host, then named management targets.
+- Restrict firewall, switch, hypervisor, server, SIEM, and backup administration to the management path or local console.
+- Keep authentication, authorization, and network reachability as separate controls; a VPN connection is not blanket authorization.
 
----
+## Public application path and data
 
-## 2. Security Architecture Overview
+- Internet traffic terminates at the DMZ reverse proxy/load balancer and optional WAF.
+- Keep WEB, APP, and DATA in separate zones. A database accepts connections only from its approved application workload.
+- Use synthetic lab data. Do not place real personal, financial, customer, or employer data in the project.
+- Store credentials in a secrets manager or protected local vault; never commit them, exports containing secrets, or private keys.
 
-OpenSecLab uses several complementary security components.
+## Identity and infrastructure
 
-| Security Layer | Technology | Primary Responsibility |
-|---|---|---|
-| Network Perimeter | OPNsense | Network access control and traffic filtering |
-| Network Segmentation | VLANs | Logical separation of network zones |
-| Network Detection | Suricata | Network traffic inspection and threat detection |
-| Endpoint Monitoring | Wazuh Agent | Endpoint security telemetry |
-| Centralized Monitoring | Wazuh | Security event collection and analysis |
-| Administrative Security | MGMT VLAN | Restricted privileged access |
-| Infrastructure Security | Linux security controls | Host-level protection |
+- Select one directory architecture. Active Directory Domain Services is the candidate for a Windows-focused enterprise lab; FreeIPA is an alternative for a Linux-focused design.
+- Central DNS, DHCP, time, and identity dependencies should be documented and tested before the application stack depends on them.
+- Protect administrator identities separately from ordinary user identities. Use least privilege and separate admin accounts for the lab where feasible.
 
-Each component addresses a different aspect of the security architecture.
+## Detection and monitoring
 
-No single component is expected to provide complete protection.
+### Suricata
 
----
+Use IDS mode first. Decide whether Suricata runs on the firewall or as a passive sensor. Document exactly which interfaces it observes and how traffic reaches it. For passive sensing, configure and test a TAP/SPAN feed; do not claim visibility into all east-west traffic without evidence. Evaluate IPS mode only after throughput, alert quality, and false positives are understood.
 
-## 3. Perimeter Security — OPNsense
+### Local log collection and deferred Wazuh
 
-**Technology:** OPNsense
+Start with a lightweight syslog collector in the SOC VLAN and forward selected endpoint, identity, firewall, switch, IDS, and application events. Wazuh all-in-one is deferred to a separate host because its published quickstart recommendation is 8 GB RAM and 4 vCPU, which does not fit alongside this PC's firewall and switch path. If a separate Wazuh host is added, define its routed path, agent ports, storage retention, dashboard access, and backup plan before enrollment.
 
-**Network Role:** Central Layer 3 gateway and firewall.
+## Backups and recovery
 
-OPNsense is responsible for controlling communication between the enterprise network zones and external networks.
+- Keep backup storage in its own zone with restricted write and administrative paths.
+- Protect backup credentials separately from domain/admin credentials where feasible.
+- Validate integrity and restore a service from backup. A successful job alone is not proof of recoverability.
 
-### Responsibilities
+## Cloud and third parties
 
-- WAN connectivity.
-- Inter-VLAN routing.
-- Stateful firewall enforcement.
-- Network address translation.
-- Access control between security zones.
-- Firewall event logging.
-- Integration with network intrusion detection.
+- Treat cloud routes, SaaS identities, and vendor APIs as separate trust boundaries.
+- Limit site-to-site VPN routes to required prefixes and services.
+- Scope API credentials and egress to the specific integration; log and rotate credentials.
+- Define cloud control-plane logs and incident ownership before connecting a real account.
 
-### Security Model
+## Assurance
 
-The firewall follows a default-deny approach for inter-zone communication.
-
-Traffic is permitted only when an explicit policy allows it.
-
-Examples:
-
-- LAN clients may access approved application services.
-- Development systems may access explicitly authorized infrastructure.
-- DMZ systems may access approved backend services.
-- Administrative systems may access approved management interfaces.
-- Ordinary user systems may not access privileged management interfaces.
-
-The detailed rules will be maintained in the firewall policy documentation.
-
----
-
-## 4. Network Segmentation
-
-**Technology:** IEEE 802.1Q VLANs
-
-The network is divided into six security zones:
-
-| VLAN | Zone | Security Purpose |
-|---|---|---|
-| 10 | LAN | Employee endpoints |
-| 20 | DEV | Development systems |
-| 30 | DMZ | Restricted external-facing services |
-| 40 | MGMT | Privileged administration |
-| 50 | SERVER | Internal infrastructure |
-| 60 | SOC | Security monitoring |
-
-Segmentation reduces unnecessary communication and creates clearly defined security boundaries.
-
-However, VLAN separation alone is not sufficient.
-
-Inter-VLAN traffic must pass through OPNsense, where security policies are enforced.
-
----
-
-## 5. Network Intrusion Detection — Suricata
-
-**Technology:** Suricata
-
-**Deployment:** Integrated with OPNsense.
-
-Suricata is responsible for inspecting selected network traffic and identifying patterns associated with suspicious or potentially malicious activity.
-
-### Responsibilities
-
-- Network traffic inspection.
-- Signature-based detection.
-- Protocol analysis.
-- Security alert generation.
-- Network event logging.
-
-### Detection Architecture
-
-Suricata will initially operate in IDS mode.
-
-This allows us to validate:
-
-- Interface visibility.
-- Traffic coverage.
-- Alert generation.
-- Detection accuracy.
-- False-positive behavior.
-
-After successful validation, IPS functionality can be evaluated.
-
-### Important Consideration
-
-Suricata can only inspect traffic visible to the interfaces and monitoring configuration selected for it.
-
-Installing Suricata does not automatically provide visibility into every VLAN or every communication path.
-
-The inspection design must therefore be tested and documented.
-
----
-
-## 6. Centralized Security Monitoring — Wazuh
-
-**Technology:** Wazuh
-
-**Deployment:** Dedicated all-in-one monitoring server in VLAN 60.
-
-The Wazuh platform provides centralized collection and analysis of security events.
-
-### Components
-
-| Component | Responsibility |
-|---|---|
-| Wazuh Manager | Agent communication, event analysis and alert generation |
-| Wazuh Indexer | Storage and indexing of security data |
-| Wazuh Dashboard | Security monitoring and investigation interface |
-| Wazuh Agents | Endpoint telemetry collection |
-
-### Monitored Systems
-
-The intended monitored environment includes:
-
-- Employee workstations.
-- Development systems.
-- Internal infrastructure servers.
-- DMZ systems.
-- Application servers.
-- Database servers.
-- Selected Windows endpoints.
-
-### Monitoring Capabilities
-
-The planned monitoring scope includes:
-
-- Authentication events.
-- System security events.
-- File integrity monitoring.
-- Endpoint configuration visibility.
-- Security alerts.
-- Centralized log analysis.
-
-Wazuh will provide a centralized view of the security state of monitored systems.
-
----
-
-## 7. Security Event Collection
-
-OpenSecLab will collect security information from multiple sources.
-
-| Source | Information | Destination |
-|---|---|---|
-| Linux endpoints | System and authentication events | Wazuh |
-| Windows endpoints | Windows security events | Wazuh |
-| Linux servers | System and service events | Wazuh |
-| OPNsense | Firewall events | Wazuh |
-| Suricata | Network detection alerts | Wazuh |
-
-Endpoint telemetry will be collected using Wazuh agents where supported.
-
-Network-device and Suricata events will be integrated using appropriate log-forwarding methods.
-
-The exact integration methods will be documented during implementation.
-
----
-
-## 8. Security Operations Architecture
-
-The SOC is a centralized monitoring environment.
-
-It receives security telemetry from different parts of the enterprise network.
-
-```text
-        LAN ENDPOINTS
-              |
-              v
-          WAZUH AGENT
-              |
-              |
-        DEV ENDPOINTS
-              |
-              v
-          WAZUH AGENT
-              |
-              |
-       INTERNAL SERVERS
-              |
-              v
-          WAZUH AGENT
-              |
-              |
-        DMZ SYSTEMS
-              |
-              v
-          WAZUH AGENT
-              |
-              v
-      +------------------+
-      |   WAZUH MANAGER  |
-      |                  |
-      | Event Analysis   |
-      | Alert Generation |
-      +--------+---------+
-               |
-               v
-      +------------------+
-      |  WAZUH INDEXER   |
-      +--------+---------+
-               |
-               v
-      +------------------+
-      | WAZUH DASHBOARD  |
-      +------------------+
-
-      OPNsense Firewall Logs
-                 |
-                 v
-           Log Integration
-                 |
-                 v
-           WAZUH MANAGER
-
-        Suricata Alerts
-                 |
-                 v
-           Log Integration
-                 |
-                 v
-           WAZUH MANAGER
-```
-
-The monitoring architecture is separate from the normal application traffic path.
-
-Wazuh receives telemetry without acting as the network gateway.
-
----
-
-## 9. Administrative Security
-
-Administrative access is separated into VLAN 40.
-
-The management environment contains:
-
-- Administrative workstation.
-- Jump host.
-- Approved infrastructure management interfaces.
-
-### Security Requirements
-
-- Administrative interfaces must not be accessible from ordinary user networks.
-- Management access must originate from authorized systems.
-- Privileged access should be logged.
-- Administrative credentials must be protected.
-- Access should follow least-privilege principles.
-- Monitoring interfaces must be restricted.
-
-The management zone is treated as a privileged environment and must receive stronger access controls than ordinary endpoint networks.
-
----
-
-## 10. Defense in Depth
-
-OpenSecLab uses multiple security layers.
-
-| Layer | Security Control | Security Objective |
-|---|---|---|
-| Network | VLAN segmentation | Separate network environments |
-| Perimeter | OPNsense | Control network communication |
-| Network Detection | Suricata | Identify suspicious network activity |
-| Endpoint | Wazuh Agent | Collect endpoint security events |
-| Central Monitoring | Wazuh | Analyze and investigate security events |
-| Administration | MGMT VLAN | Restrict privileged access |
-| Infrastructure | Host security controls | Protect individual systems |
-
-These layers complement one another.
-
-For example, a network firewall may block unauthorized communication, while endpoint monitoring can provide additional information about activity occurring on a monitored host.
-
----
-
-## 11. Security Validation Requirements
-
-Security components must be validated before they are considered operational.
-
-| Component | Validation Requirement |
-|---|---|
-| OPNsense | Verify permitted and denied network traffic |
-| VLANs | Verify network separation |
-| Suricata | Verify visibility and detection alerts |
-| Wazuh Agents | Verify endpoint enrollment and event collection |
-| Wazuh Manager | Verify event processing |
-| Wazuh Dashboard | Verify monitoring visibility and access restrictions |
-| Log Integration | Verify firewall and Suricata events reach Wazuh |
-| Management Network | Verify unauthorized management access is restricted |
-
-Evidence will be stored in the corresponding project evidence directories.
-
----
-
-## 12. Future Security Extensions
-
-The following capabilities may be introduced after the core security architecture is operational:
-
-- Vulnerability management.
-- Certificate management.
-- Centralized authentication.
-- Automated security response.
-- Configuration compliance monitoring.
-- Additional network visibility.
-- Backup and recovery monitoring.
-- Security incident reporting.
-
-These additions will be evaluated according to their architectural value.
-
----
-
-## 13. Related Documentation
-
-- [Architecture Overview](README.md)
-- [IP Addressing Plan](ip-addressing.md)
-- [Network Zones](network-zones.md)
-- [Network Topology](topology.mmd)
-- [Communication Matrix](communication-matrix.md)
+Every stage has a set of allowed and denied tests in the [communication matrix](communication-matrix.md). Keep sanitized evidence with date/commit, source, destination, service, expected result, observed result, and relevant log. Review firewall rules, identities, exposed services, and backup restores after significant changes.
