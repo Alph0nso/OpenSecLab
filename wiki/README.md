@@ -18,6 +18,11 @@ The lab models enterprise roles on one Windows 11 PC with an i5-4460, 16 GB RAM,
 - [Security architecture](../architecture/security-architecture.md) — management, identity, detection, logging, backup, and cloud boundaries.
 - [Editable topology diagram](../architecture/topology.mmd) — Mermaid source for the proposed design.
 
+## Lab journal
+
+- [Lab 0: Host and address preflight](00-lab-preflight.md) — first read-only checks and what they mean.
+- [Lab 1: First VLAN path plan](01-first-vlan-path.md) — adapter map for the small four-VM proof (not built yet).
+
 ## Learning and build path
 
 Follow the stages in order. Each stage should produce a short note with the date, configuration change, expected result, observed result, and sanitized evidence. Mark a stage **implemented** only after configuration; mark it **validated** only after the relevant positive and negative checks pass.
