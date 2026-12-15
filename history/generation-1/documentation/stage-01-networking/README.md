@@ -48,7 +48,7 @@ The internal networks use separate IPv4 subnets:
 
 The router provides the default gateway for both networks.
 
-See [Network Architecture](../architecture/topology.md) for the detailed interface configuration and topology.
+See [Historical project architecture](../../../original-project.md) for the detailed interface configuration and topology.
 
 ## 4. Routing and Traffic Flow
 
@@ -173,6 +173,6 @@ Future stages will build on this infrastructure by introducing:
 
 ## 13. Related Documentation
 
-- [Network Architecture and Implementation](../architecture/topology.md)
+- [Historical project architecture](../../../original-project.md)
 - [Network Topology Diagram](../../diagrams/network-topology.mmd)
 - [Stage 1 Practical Lab Records](../../labs/stage-01-networking/)

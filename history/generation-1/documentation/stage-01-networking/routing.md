@@ -184,5 +184,5 @@ The lab also uses static routes created automatically from directly connected in
 - [Network Addressing](network-addressing.md)
 - [Firewall](firewall.md)
 - [NAT](nat.md)
-- [Network Architecture](../architecture/topology.md)
+- [Historical project architecture](../../../original-project.md)
 - [Routing and NAT Lab Record](../../labs/stage-01-networking/05-routing-and-nat.md)
