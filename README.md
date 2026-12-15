@@ -33,11 +33,8 @@ The new target is a logical enterprise architecture built in VirtualBox. The top
 OpenSecLab/
 ├── README.md
 ├── architecture/       # New enterprise target design
-├── configs/            # Sanitized, as-built configuration records
-├── scripts/            # Reviewed helper and setup scripts
-├── validation/         # Test plans, results, and sanitized evidence
 ├── wiki/               # Self-study guide and staged learning path
 └── history/            # Prior lab and superseded proposals
 ```
 
-Only record implementation details after they are built. The [wiki](wiki/README.md) teaches the concepts and guides the labs; `configs/` stores sanitized configuration artifacts, `scripts/` stores reusable code, and `validation/` records actual test results. Never commit credentials, personal data, VM disks, or unredacted configuration exports.
+Implementation, configurations, validation records, and evidence directories will be added as those project artifacts are created.

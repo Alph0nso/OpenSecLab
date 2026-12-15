@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-This is the proposed target for OpenSecLab, an amateur learning project about networking and cybersecurity that I am doing before university. It lays out an enterprise-style network to build and study in VirtualBox, in stages that fit the available PC. It is a learning design, not a production architecture or evidence that the systems have been deployed.
+This is the fresh logical target for OpenSecLab: an enterprise-style network and defensive security lab. It is inspired by the layers in the [network diagram reference](https://www.linkedin.com/posts/karishma-shaik-b25666220_understanding-a-complete-network-diagram-activity-7413912341718790144-V087/), but defines an independently designed and staged system.
 
 **Status: proposed.** This design does not claim that the networks, VMs, firewall rules, identity services, or monitoring stack exist. The previous LAB-LAN/LAB-DEV subnets and their VMs, along with the former six-zone draft, are excluded from this target. The enterprise design defines a new DEV zone with a new address plan. Earlier records remain in `history/` for provenance only.
 
@@ -62,14 +62,14 @@ The logical enterprise network can be built on this PC, but the entire server an
 | Component | Starting allocation | Operating guidance |
 |---|---:|---|
 | OPNsense | 3 GB RAM, 2 vCPU, 16 GB dynamic disk | 3 GB is the documented minimum; 4 GB is the reasonable OPNsense specification. Start at 3 GB for this learning lab and avoid adding heavy IDS/IPS features until measured. [OPNsense sizing](https://docs.opnsense.org/manual/hardware.html), [virtual install guidance](https://docs.opnsense.org/manual/virtuals.html) |
-| Each headless Open vSwitch VM (Ubuntu Server 26.04.1 LTS candidate) | 1.5 GB RAM during ISO installation, 1 vCPU, up to 8 GB dynamic disk | Ubuntu lists 1.5 GB as the minimum system memory for an ISO install. Install Linux VMs one at a time. After installation, test a lower runtime allocation (start at 512 MB, then try 256 MB only if stable); these lower values are lab experiments, not Ubuntu installation requirements. The full proposed tree has six switch VMs; power on only the active branch. [Ubuntu Server requirements](https://ubuntu.com/download/server) |
+| Each headless Open vSwitch VM | 256 MB RAM, 1 vCPU, up to 8 GB dynamic disk | This is a lean starting allocation, not a vendor minimum. Begin with one switch VM and watch for memory pressure; raise to 512 MB if needed. The full proposed tree has six switch VMs; enable only the active branch when memory is tight. |
 | Minimal Linux endpoint/server | 1–2 GB RAM, 1 vCPU | Use server/minimal installs without a desktop. Run only the client and service VMs needed for the current flow. |
 | Windows Server Core | 2 GB minimum starting point, 1 vCPU | Microsoft's minimum is 2 GB; Desktop Experience recommends 4 GB. Prefer Core for the directory-service exercise on this host. [Microsoft requirements](https://learn.microsoft.com/en-us/windows-server/get-started/hardware-requirements) |
 | Wazuh all-in-one | 8 GiB RAM, 4 vCPU, 50 GB storage recommended for 1–25 agents | This consumes the host's full logical CPU count and half its RAM before OPNsense or switches. Do not run it with the network/app stack on this PC; use a separate Wazuh host or defer the full SIEM stage. [Wazuh quickstart sizing](https://documentation.wazuh.com/current/quickstart.html) |
 
 ### Run profiles
 
-1. **Switching and firewall:** install each Ubuntu switch VM separately with 1.5 GB assigned during installation, then test and reduce its runtime allocation before running multiple branches. The 4.5 GB starter runtime estimate assumes both switches remain stable at 256 MB each, plus OPNsense at 3 GB and one 1 GB endpoint. If the switches need 512 MB each, that profile is 5 GB; recheck Task Manager and leave safe memory for Windows before starting all four VMs together. Add branches one at a time.
+1. **Switching and firewall:** OPNsense plus the CORE-DIST and one access branch, then one lightweight Linux endpoint. Add the remaining switch branches one at a time; six switch VMs plus the firewall and endpoint may exceed the current free-memory budget.
 2. **Core identity and applications:** keep the firewall and required switch path running; add one directory/services VM and only the current web/app/database exercise VMs. Shut down unused endpoints and branches.
 3. **SOC demonstration:** use basic syslog forwarding for the local network exercise. The published Wazuh quickstart profile does not fit alongside the active lab on this 16 GB host; use a separate Wazuh host or defer the full SIEM stage rather than overcommitting the PC.
 

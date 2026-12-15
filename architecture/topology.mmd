@@ -46,7 +46,7 @@ flowchart TB
         end
 
         MON[Optional Suricata passive sensor<br/>sees mirrored ports only]:::soc
-        CAPACITY["RUN IN STAGES · Full design has 6 switch VMs.<br/>Ubuntu Server ISO install needs 1.5 GB per Linux VM; install them one at a time, then test lower runtime memory.<br/>Starter runtime target ≈4.5 GB only if two switches are stable at 256 MB each: OPNsense 3 GB + switches 0.5 GB + endpoint 1 GB. At 512 MB per switch, total ≈5 GB; recheck host headroom.<br/>Power on only the branch and services used for the current exercise."]:::note
+        CAPACITY["RUN IN STAGES · Full design has 6 switch VMs.<br/>Starter profile: OPNsense 3 GB + CORE-DIST and one access switch 0.5 GB + one Linux endpoint 1 GB ≈ 4.5 GB assigned.<br/>Power on only the branch and services used for the current exercise."]:::note
 
         FW <-->|Adapter 2 · 802.1Q trunk| CORE
         CORE <-->|Trunk| USER_SW
