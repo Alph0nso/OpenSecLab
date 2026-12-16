@@ -201,5 +201,5 @@ These features are outside the current Stage 1 scope.
 - [Network Addressing](network-addressing.md)
 - [IP Routing](routing.md)
 - [Firewall](firewall.md)
-- [Network Architecture](../architecture/topology.md)
+- [Historical project architecture](../../../original-project.md)
 - [Routing and NAT Lab Record](../../labs/stage-01-networking/05-routing-and-nat.md)

@@ -1,88 +1,107 @@
 flowchart TB
+    %% External access and shared services
+    INTERNET((Internet)):::external
+    ISP[ISP / WAN]:::external
+    PUBLIC[Public HTTPS clients]:::external
+    REMOTE[Remote access<br/>User VPN · 10.60.200.0/24<br/>Admin VPN · 10.60.201.0/24]:::external
+    CLOUD[Cloud VPC<br/>separate trust boundary]:::external
+    SAAS[Third-party / SaaS APIs]:::external
+    WAZUH[Wazuh all-in-one<br/>separate host / deferred<br/>8 GB RAM · 4 vCPU recommended]:::future
 
-    INTERNET((Internet))
-    NAT["VirtualBox NAT Network<br/>OSL-WAN"]
+    INTERNET --> ISP
 
-    FW["OPNsense Firewall<br/>WAN / NAT / VLAN Gateways<br/>Inter-VLAN Firewall"]
+    subgraph LAB["LOCAL LAB · VirtualBox 7.2.22 · i5-4460 · 4 cores · 16 GB RAM"]
+        direction TB
 
-    IDS["Suricata IDS/IPS<br/>Integrated with OPNsense<br/>Selected Traffic Inspection"]
+        FW[OPNsense edge firewall<br/>WAN + tagged trunk · NAT · inter-VLAN routing · VPN<br/>Suricata IDS / optional IPS]:::firewall
 
-    SWITCH["Linux Layer 2 Switch<br/>VLAN-Aware Bridge<br/>802.1Q Trunk"]
+        subgraph FABRIC["CORE / DISTRIBUTION · 2 switch VMs"]
+            direction LR
+            CORE[CORE-DIST<br/>Adapter 1: firewall trunk<br/>Adapters 2–4: downstream trunks]:::switch
+            DIST[DIST-SECURITY<br/>Adapter 1: parent trunk<br/>Adapters 2–3: access trunks<br/>Adapter 4: SPAN feed]:::switch
+        end
 
-    INTERNET --> NAT
-    NAT --> FW
-    FW --- IDS
-    FW <-->|802.1Q Tagged Trunk<br/>VLANs 10,20,30,40,50,60| SWITCH
+        subgraph ACCESS["ACCESS LAYER · 4 switch VMs"]
+            direction LR
+            USER_SW[ACCESS-USER<br/>1 trunk + up to 3 access ports]:::switch
+            SERVER_SW[ACCESS-SERVER<br/>1 trunk + up to 3 access ports]:::switch
+            SECURITY_SW[ACCESS-SECURITY<br/>1 trunk + up to 3 access ports]:::switch
+            SHARED_SW[ACCESS-SHARED<br/>1 trunk + up to 3 access ports]:::switch
+        end
 
-    subgraph VLAN10["VLAN 10 — LAN | 192.168.10.0/24"]
-        LAN_CLIENT["Ubuntu-Client<br/>192.168.10.10"]
+        subgraph ZONES["ENTERPRISE ZONES · access VLANs"]
+            direction LR
+            USERS[VLAN 10 · USERS<br/>Corporate endpoints]:::zone
+            DEV[VLAN 20 · DEV<br/>Development / test]:::zone
+            WIFI[VLAN 110 · CORP-WIFI<br/>Authenticated wireless]:::zone
+            DMZ[VLAN 30 · DMZ<br/>WAF / reverse proxy / load balancer]:::zone
+            WEB[VLAN 40 · WEB<br/>Web tier]:::zone
+            APP[VLAN 41 · APP<br/>Application tier]:::zone
+            DATA[VLAN 50 · DATA<br/>Database tier]:::zone
+            MGMT[VLAN 60 · MGMT<br/>PAW / jump host]:::zone
+            SOC[VLAN 70 · SOC<br/>Local syslog collector]:::soc
+            GUEST[VLAN 80 · GUEST<br/>Internet-only wireless]:::zone
+            BACKUP[VLAN 90 · BACKUP<br/>Restricted backup]:::zone
+            CORENET[VLAN 100 · CORE<br/>Directory / DNS / DHCP / NTP]:::zone
+        end
+
+        MON[Optional Suricata passive sensor<br/>sees mirrored ports only]:::soc
+        CAPACITY["RUN IN STAGES · Full design has 6 switch VMs.<br/>Ubuntu Server ISO install needs 1.5 GB per Linux VM; install them one at a time, then test lower runtime memory.<br/>Starter runtime target ≈4.5 GB only if two switches are stable at 256 MB each: OPNsense 3 GB + switches 0.5 GB + endpoint 1 GB. At 512 MB per switch, total ≈5 GB; recheck host headroom.<br/>Power on only the branch and services used for the current exercise."]:::note
+
+        FW <-->|Adapter 2 · 802.1Q trunk| CORE
+        CORE <-->|Trunk| USER_SW
+        CORE <-->|Trunk| SERVER_SW
+        CORE <-->|Trunk| DIST
+        DIST <-->|Trunk| SECURITY_SW
+        DIST <-->|Trunk| SHARED_SW
+
+        USER_SW --> USERS
+        USER_SW --> DEV
+        USER_SW --> WIFI
+        SERVER_SW --> DMZ
+        SERVER_SW --> WEB
+        SERVER_SW --> APP
+        SECURITY_SW --> DATA
+        SECURITY_SW --> MGMT
+        SECURITY_SW --> SOC
+        SHARED_SW --> GUEST
+        SHARED_SW --> BACKUP
+        SHARED_SW --> CORENET
+
+        DIST -. Adapter 4 · SPAN .-> MON
+        FW -. Firewall logs .-> SOC
+        CORE -. Switch logs .-> SOC
+        DIST -. Switch logs .-> SOC
+        USER_SW -. Switch logs .-> SOC
+        SERVER_SW -. Switch logs .-> SOC
+        SECURITY_SW -. Switch logs .-> SOC
+        SHARED_SW -. Switch logs .-> SOC
+        MON -. IDS alerts .-> SOC
+        DMZ -. Proxy / WAF logs .-> SOC
+        WEB -. Host / web logs .-> SOC
+        APP -. Host / application logs .-> SOC
+        DATA -. Host / database logs .-> SOC
+        CORENET -. Identity / DNS logs .-> SOC
+        USERS -. Host events .-> SOC
+        DEV -. Host events .-> SOC
+        BACKUP -. Backup events .-> SOC
     end
 
-    subgraph VLAN20["VLAN 20 — DEV | 192.168.20.0/24"]
-        DEV_CLIENT["Ubuntu-Dev<br/>192.168.20.10"]
-    end
+    ISP --> FW
+    PUBLIC -->|Published HTTPS only| FW
+    REMOTE -->|VPN terminates at firewall| FW
+    FW <-->|Optional site-to-site IPsec| CLOUD
+    APP -. Scoped HTTPS egress via firewall .-> SAAS
+    SOC -. Restricted forwarding when host is available .-> WAZUH
+    CLOUD -. Optional audit / flow logs .-> WAZUH
 
-    subgraph VLAN30["VLAN 30 — DMZ | 192.168.30.0/24"]
-        WEB["Ubuntu-Web<br/>192.168.30.10"]
-        PROXY["Ubuntu-Proxy<br/>192.168.30.20"]
-        WEB --> PROXY
-    end
+    FLOWS["POLICY PATHS · All inter-VLAN traffic is routed through OPNsense.<br/>Public → DMZ → WEB → APP → DATA.<br/>Users / corporate Wi-Fi → approved application services only.<br/>Admin VPN → PAW → jump host → named targets.<br/>Guest → internet only."]:::note
+    FLOWS --- FW
 
-    subgraph VLAN40["VLAN 40 — MGMT | 192.168.40.0/24"]
-        ADMIN["Admin-Workstation<br/>192.168.40.10"]
-        JUMP["Ubuntu-Jump<br/>192.168.40.20"]
-    end
-
-    subgraph VLAN50["VLAN 50 — SERVER | 192.168.50.0/24"]
-        CORE["Ubuntu-Core<br/>192.168.50.10<br/>DNS / DHCP / NTP"]
-        APP["Ubuntu-App<br/>192.168.50.20"]
-        DB["Ubuntu-DB<br/>192.168.50.30"]
-        APP --> DB
-    end
-
-    subgraph VLAN60["VLAN 60 — SOC | 192.168.60.0/24"]
-        WAZUH["Wazuh All-in-One<br/>192.168.60.10<br/>Manager / Indexer / Dashboard"]
-    end
-
-    SWITCH --- LAN_CLIENT
-    SWITCH --- DEV_CLIENT
-    SWITCH --- WEB
-    SWITCH --- PROXY
-    SWITCH --- ADMIN
-    SWITCH --- JUMP
-    SWITCH --- CORE
-    SWITCH --- APP
-    SWITCH --- DB
-    SWITCH --- WAZUH
-
-    LAN_CLIENT -.->|Approved application traffic| PROXY
-    PROXY -.->|Approved backend traffic| APP
-    APP -.->|Approved database traffic| DB
-
-    ADMIN -.->|Authorized administration| FW
-    ADMIN -.->|Authorized administration| JUMP
-    JUMP -.->|Approved server management| CORE
-    JUMP -.->|Approved server management| APP
-
-    LAN_CLIENT -.->|Endpoint telemetry| WAZUH
-    DEV_CLIENT -.->|Endpoint telemetry| WAZUH
-    WEB -.->|Endpoint telemetry| WAZUH
-    PROXY -.->|Endpoint telemetry| WAZUH
-    CORE -.->|Endpoint telemetry| WAZUH
-    APP -.->|Endpoint telemetry| WAZUH
-    DB -.->|Endpoint telemetry| WAZUH
-
-    FW -.->|Firewall logs| WAZUH
-    IDS -.->|Detection alerts| WAZUH
-
-    classDef firewall fill:#f4cccc,stroke:#990000,color:#000;
-    classDef security fill:#fce5cd,stroke:#b45f06,color:#000;
-    classDef network fill:#cfe2f3,stroke:#073763,color:#000;
-    classDef endpoint fill:#d9ead3,stroke:#38761d,color:#000;
-    classDef monitoring fill:#d9d2e9,stroke:#674ea7,color:#000;
-
-    class FW firewall;
-    class IDS security;
-    class SWITCH network;
-    class LAN_CLIENT,DEV_CLIENT,WEB,PROXY,ADMIN,JUMP,CORE,APP,DB endpoint;
-    class WAZUH monitoring;
+    classDef external fill:#eef2f6,stroke:#667085,color:#344054
+    classDef firewall fill:#feeceb,stroke:#b42318,color:#7a271a
+    classDef switch fill:#e8f1fb,stroke:#175cd3,color:#193b65
+    classDef zone fill:#f8fafc,stroke:#98a2b3,color:#344054
+    classDef soc fill:#fff3d6,stroke:#b54708,color:#7a2e0e
+    classDef future fill:#f4ebff,stroke:#7f56d9,color:#42307d
+    classDef note fill:#f2f4f7,stroke:#98a2b3,color:#344054

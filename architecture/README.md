@@ -1,237 +1,93 @@
-# OpenSecLab Architecture
+# OpenSecLab Enterprise Architecture
 
-This directory contains the architectural design of OpenSecLab.
+## Purpose and status
 
-It defines the intended enterprise network structure, addressing scheme, network segmentation, security boundaries, and communication requirements.
+This is the proposed target for OpenSecLab, an amateur learning project about networking and cybersecurity that I am doing before university. It lays out an enterprise-style network to build and study in VirtualBox, in stages that fit the available PC. It is a learning design, not a production architecture or evidence that the systems have been deployed.
 
-The architecture serves as the reference for all infrastructure implementation.
+**Status: proposed.** This design does not claim that the networks, VMs, firewall rules, identity services, or monitoring stack exist. The previous LAB-LAN/LAB-DEV subnets and their VMs, along with the former six-zone draft, are excluded from this target. The enterprise design defines a new DEV zone with a new address plan. Earlier records remain in `history/` for provenance only.
 
-> **Status:** Architecture design in progress. The documents in this directory describe the target design unless explicitly marked as implemented and validated.
+## Target scope
 
----
+The logical design includes:
 
-## 1. Architecture Overview
+1. WAN edge and stateful perimeter firewall.
+2. Separate public-service DMZ and internal user, development, infrastructure, application, and data zones.
+3. Corporate wireless and isolated guest access.
+4. Remote-access VPN with separate user and administrator access policy.
+5. Load balancer/reverse proxy and optional WAF ahead of web services.
+6. Separate web, application, and database tiers.
+7. Directory, DNS, DHCP, and time services.
+8. Privileged access workstation and jump host for administration.
+9. SOC zone with local syslog collection, endpoint telemetry, firewall logs, and IDS alerts; full Wazuh SIEM runs on a separate host if available.
+10. Restricted backup network and controlled backup paths.
+11. Optional site-to-site cloud link and outbound third-party API integrations.
 
-OpenSecLab is designed as a segmented enterprise network with centralized perimeter security and dedicated infrastructure and security operations zones.
+## Logical traffic model
 
-The architecture consists of:
+- The perimeter firewall is the default gateway and policy point for every VLAN. Layer 2 switching carries VLANs only; it does not route around the firewall.
+- Internet users reach only published DMZ services through explicit inbound firewall and load-balancer policies.
+- DMZ workloads can reach only named application endpoints and required infrastructure services. They cannot directly reach the database or management plane.
+- Users reach approved application entry points; only the application tier can initiate the required database connections.
+- Admins enter through a dedicated VPN policy and privileged workstation/jump path. User VPN clients do not receive administrator reachability.
+- Security telemetry flows to the SOC. Passive IDS sensors receive traffic only from planned TAP/SPAN visibility points; a sensor does not automatically see every VLAN.
+- Cloud and third-party systems are external trust boundaries. Use a site-to-site VPN for private routed workloads where justified; use narrowly scoped application/API egress for SaaS integrations. Do not bridge a cloud VPC into all internal networks by default.
 
-- A virtualized WAN connection.
-- A centralized OPNsense firewall.
-- A VLAN-aware Layer 2 switching infrastructure.
-- Six logically separated network zones.
-- Dedicated DMZ and internal server infrastructure.
-- A restricted management environment.
-- A centralized Security Operations Center.
+## VirtualBox switching decision
 
-OPNsense provides inter-VLAN routing and enforces network security policies.
+Model core/distribution and access switching with Linux/Open vSwitch VMs. Keep each switch VM to the four adapters exposed in VirtualBox Manager: one parent/uplink trunk and up to three child trunks or access links. OPNsense uses a WAN adapter and one VLAN trunk to the core switch instead of one adapter per zone. A small switch tree scales the topology without exceeding the per-VM GUI limit.
 
-The Layer 2 switching infrastructure provides connectivity between network segments using IEEE 802.1Q VLAN tagging.
+VirtualBox also documents up to eight adapters per VM when the additional adapters are configured with `VBoxManage`; the project does not depend on that CLI-only option. Named Internal Networks act as virtual Ethernet switches, so give each simulated cable a unique name and connect only its two endpoint adapters. This keeps Open vSwitch in the data path. Enable promiscuous mode on switch VM adapters and validate VLAN tag handling with the selected adapter model. See [VirtualBox 7.2 networking documentation](https://docs.oracle.com/en/virtualization/virtualbox/7.2/user/networkingdetails.html).
 
-Security monitoring operates independently of the normal traffic path, collecting telemetry from endpoints, infrastructure, and security devices.
+The rationale is to practice actual switch roles and VLAN trunk/access behavior while keeping the old LAB-LAN/LAB-DEV VMs and the unimplemented six-zone proposal out of the new design. The switch hierarchy, adapters, and segment names are specified in [topology.md](topology.md).
 
----
+## Build stages
 
-## 2. Architecture Documents
+1. **Requirements and capacity:** record the installed VirtualBox version, estimate CPU/RAM/storage, identify license constraints, and check that the proposed private address block does not overlap with host, VPN, or cloud routes.
+2. **Network foundation:** implement the VirtualBox Open vSwitch hierarchy, VLAN trunks, OPNsense interfaces, WAN egress, and baseline deny policy. Prove each zone is isolated as intended.
+3. **Core services and identity:** add directory, internal DNS, DHCP, time sync, and a small client population. Test authentication and name resolution.
+4. **Application path:** build edge DMZ, load balancer/reverse proxy, web tier, app tier, and database tier in order. Add only required flows.
+5. **Administration and remote access:** build the privileged workstation/jump path and separate user/admin VPN policies with MFA where the selected stack supports it.
+6. **Security monitoring:** add local syslog forwarding and validate Suricata visibility and alerts at documented observation points. Add Wazuh agents only when a separate SIEM host is available.
+7. **Backup, cloud, and integrations:** add restricted backup traffic and optional IPsec/cloud/API links. Test recovery and access boundaries.
+8. **Resilience and capstone:** document single points of failure; add HA only if hardware and project scope support it; complete end-to-end validation and evidence.
 
-| Document | Description |
-|---|---|
-| [Network Topology](topology.mmd) | Complete logical network topology |
-| [IP Addressing](ip-addressing.md) | Subnets, gateways and address allocation |
-| [Network Zones](network-zones.md) | Purpose and responsibilities of each VLAN |
-| [Security Architecture](security-architecture.md) | Security components and architectural principles |
-| [Communication Matrix](communication-matrix.md) | Permitted and restricted communication between zones |
+Each stage must have a diagram update, implementation record, permitted and denied traffic checks, and sanitized evidence before it is marked complete.
 
-These documents collectively define the intended network architecture.
+## Hardware fit for the current PC
 
----
+Host check: Intel Core i5-4460 (4 cores / 4 logical processors), 16 GB RAM, Windows 11 Pro, VirtualBox 7.2.22, about 7.5 GB available RAM at the time of inspection, and about 229.5 GB free on D:. The Gigabyte H81M-D2V motherboard supports a maximum of 16 GB RAM, so there is no RAM upgrade headroom on this board. [Gigabyte specifications](https://www.gigabyte.com/Motherboard/GA-H81M-D2V-rev-20/sp)
 
-## 3. Network Zones
+The logical enterprise network can be built on this PC, but the entire server and SOC stack should not be expected to run together smoothly. Use staged run profiles and shut down VMs that are not part of the current exercise. Keep at least 3 GB free for Windows; with the currently observed 7.5 GB free, keep the initial active VM total at or below about 4.5 GB and add load only while Task Manager shows safe headroom.
 
-The target architecture contains six network zones.
+| Component | Starting allocation | Operating guidance |
+|---|---:|---|
+| OPNsense | 3 GB RAM, 2 vCPU, 16 GB dynamic disk | 3 GB is the documented minimum; 4 GB is the reasonable OPNsense specification. Start at 3 GB for this learning lab and avoid adding heavy IDS/IPS features until measured. [OPNsense sizing](https://docs.opnsense.org/manual/hardware.html), [virtual install guidance](https://docs.opnsense.org/manual/virtuals.html) |
+| Each headless Open vSwitch VM (Ubuntu Server 26.04.1 LTS candidate) | 1.5 GB RAM during ISO installation, 1 vCPU, up to 8 GB dynamic disk | Ubuntu lists 1.5 GB as the minimum system memory for an ISO install. Install Linux VMs one at a time. After installation, test a lower runtime allocation (start at 512 MB, then try 256 MB only if stable); these lower values are lab experiments, not Ubuntu installation requirements. The full proposed tree has six switch VMs; power on only the active branch. [Ubuntu Server requirements](https://ubuntu.com/download/server) |
+| Minimal Linux endpoint/server | 1–2 GB RAM, 1 vCPU | Use server/minimal installs without a desktop. Run only the client and service VMs needed for the current flow. |
+| Windows Server Core | 2 GB minimum starting point, 1 vCPU | Microsoft's minimum is 2 GB; Desktop Experience recommends 4 GB. Prefer Core for the directory-service exercise on this host. [Microsoft requirements](https://learn.microsoft.com/en-us/windows-server/get-started/hardware-requirements) |
+| Wazuh all-in-one | 8 GiB RAM, 4 vCPU, 50 GB storage recommended for 1–25 agents | This consumes the host's full logical CPU count and half its RAM before OPNsense or switches. Do not run it with the network/app stack on this PC; use a separate Wazuh host or defer the full SIEM stage. [Wazuh quickstart sizing](https://documentation.wazuh.com/current/quickstart.html) |
 
-| VLAN | Zone | Subnet | Gateway |
-|---|---|---|---|
-| 10 | LAN | `192.168.10.0/24` | `192.168.10.1` |
-| 20 | DEV | `192.168.20.0/24` | `192.168.20.1` |
-| 30 | DMZ | `192.168.30.0/24` | `192.168.30.1` |
-| 40 | MGMT | `192.168.40.0/24` | `192.168.40.1` |
-| 50 | SERVER | `192.168.50.0/24` | `192.168.50.1` |
-| 60 | SOC | `192.168.60.0/24` | `192.168.60.1` |
+### Run profiles
 
-All six gateways are intended to be configured as VLAN interfaces on OPNsense.
+1. **Switching and firewall:** install each Ubuntu switch VM separately with 1.5 GB assigned during installation, then test and reduce its runtime allocation before running multiple branches. The 4.5 GB starter runtime estimate assumes both switches remain stable at 256 MB each, plus OPNsense at 3 GB and one 1 GB endpoint. If the switches need 512 MB each, that profile is 5 GB; recheck Task Manager and leave safe memory for Windows before starting all four VMs together. Add branches one at a time.
+2. **Core identity and applications:** keep the firewall and required switch path running; add one directory/services VM and only the current web/app/database exercise VMs. Shut down unused endpoints and branches.
+3. **SOC demonstration:** use basic syslog forwarding for the local network exercise. The published Wazuh quickstart profile does not fit alongside the active lab on this 16 GB host; use a separate Wazuh host or defer the full SIEM stage rather than overcommitting the PC.
 
----
+Store VM disks on D: and use dynamically allocated disks, but keep at least 50 GB free for Windows and snapshots. D: has enough space for a staged lab; simultaneous operation is primarily limited by RAM and CPU, not the current free disk space.
 
-## 4. Core Network Components
+## Remaining design constraints
 
-### 4.1 Perimeter Firewall
+- Whether VLAN tags pass through the selected VirtualBox adapter model and Open vSwitch configuration; this needs a small proof before building the full tree.
+- Actual guest counts and which stages need to run at the same time.
+- Whether Windows Server/Active Directory is feasible, or a Linux identity option is preferred. Use one authoritative directory design, not AD and FreeIPA together by default.
+- Whether cloud means a simulated environment or an actual AWS/Azure account and VPN tunnel.
+- Whether the lab needs redundancy. A single OPNsense VM, switch, SIEM, and host are all single points of failure and must be represented honestly.
+- Final IP ranges after checking for overlap with the user's LAN, VPNs, and any cloud networks.
 
-**Technology:** OPNsense
+## Related documents
 
-Responsibilities:
-
-- WAN connectivity.
-- Inter-VLAN routing.
-- Stateful traffic filtering.
-- Network address translation.
-- Firewall logging.
-- Suricata integration.
-
-### 4.2 Layer 2 Switching
-
-**Technology:** Linux Bridge
-
-Responsibilities:
-
-- VLAN-aware Layer 2 forwarding.
-- 802.1Q trunking.
-- Access-port connectivity.
-- VLAN separation.
-
-The Linux switching implementation must be validated with VirtualBox before the complete environment is deployed.
-
-### 4.3 Security Monitoring
-
-**Technologies:** Wazuh and Suricata
-
-Responsibilities:
-
-- Endpoint security monitoring.
-- Centralized event collection.
-- Network intrusion detection.
-- Security alert analysis.
-- Investigation and reporting.
-
-Wazuh operates as a monitoring platform, not as an inline network firewall.
-
----
-
-## 5. Traffic Architecture
-
-The architecture uses OPNsense as the central Layer 3 routing and policy enforcement point.
-
-The general traffic path is:
-
-```text
-Source Network
-      |
-      v
-Linux Layer 2 Switch
-      |
-      v
-OPNsense Firewall
-      |
-      v
-Destination Network
-```
-
-Communication between network zones must pass through the firewall.
-
-The switching layer must not provide an alternative path that bypasses the intended security boundaries.
-
-### Application Traffic
-
-The intended application flow is:
-
-```text
-LAN Client
-    |
-    v
-OPNsense
-    |
-    v
-DMZ Reverse Proxy / Web Tier
-    |
-    v
-OPNsense
-    |
-    v
-Application Backend
-    |
-    v
-Database
-```
-
-Each connection requires an explicitly authorized firewall policy.
-
-### Security Telemetry
-
-Security monitoring follows a separate logical path:
-
-```text
-Endpoints and Servers
-        |
-        v
-   Wazuh Agents
-        |
-        v
-   Wazuh Manager
-        |
-        v
-   Wazuh Dashboard
-```
-
-OPNsense firewall logs and Suricata alerts will also be integrated into centralized monitoring.
-
----
-
-## 6. Security Design Principles
-
-The architecture follows these principles:
-
-1. **Segmentation:** Separate systems according to their security and operational responsibilities.
-2. **Least Privilege:** Allow only necessary communication.
-3. **Default Deny:** Deny inter-zone traffic unless explicitly authorized.
-4. **Defense in Depth:** Use complementary security controls.
-5. **Centralized Monitoring:** Collect security telemetry for investigation.
-6. **Controlled Administration:** Restrict privileged access to the management environment.
-7. **Verification:** Validate security controls through documented tests.
-
----
-
-## 7. Architecture Implementation Status
-
-The architecture is developed in stages.
-
-| Component | Target Technology | Status |
-|---|---|---|
-| Perimeter Firewall | OPNsense | Planned |
-| VLAN Switching | Linux Bridge | Planned |
-| LAN | VLAN 10 | Planned |
-| DEV | VLAN 20 | Planned |
-| DMZ | VLAN 30 | Planned |
-| Management | VLAN 40 | Planned |
-| Server Infrastructure | VLAN 50 | Planned |
-| Security Operations | VLAN 60 | Planned |
-| SIEM | Wazuh | Planned |
-| IDS/IPS | Suricata | Planned |
-
-A component should only be marked implemented after configuration and successful validation.
-
----
-
-## 8. Design and Change Management
-
-Architectural changes should be documented rather than silently introduced.
-
-For significant changes, record:
-
-- The original design.
-- The problem or requirement prompting the change.
-- The proposed modification.
-- The expected impact.
-- The validation performed.
-- The final decision.
-
-This ensures the architecture remains understandable as the project evolves.
-
----
-
-## 9. Related Documentation
-
-- [Project Overview](../README.md)
-- [Infrastructure](../infrastructure/README.md)
-- [Security](../security/README.md)
-- [Technical Documentation](../documentation/README.md)
-- [Project History](../history/original-project.md)
+- [Topology](topology.md)
+- [Zones](network-zones.md)
+- [Addressing](ip-addressing.md)
+- [Communication policy](communication-matrix.md)
+- [Security architecture](security-architecture.md)

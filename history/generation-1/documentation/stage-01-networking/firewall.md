@@ -223,5 +223,5 @@ The router's INPUT and OUTPUT chains also retain ACCEPT policies, so this docume
 - [IP Routing](routing.md)
 - [NAT](nat.md)
 - [Network Segmentation](network-segmentation.md)
-- [Network Architecture](../architecture/topology.md)
+- [Historical project architecture](../../../original-project.md)
 - [Routing and NAT Lab Record](../../labs/stage-01-networking/05-routing-and-nat.md)

@@ -1,0 +1,145 @@
+# Lab 1: Plan the First VLAN Path
+
+**Status: installer verified; network exercise not built or validated.** On 2026-12-15, the SHA-256 reported for `ubuntu-26.04.1-live-server-amd64.iso` matched Ubuntu's published checksum. Ubuntu's download page lists 1.5 GB as the minimum system memory for ISO installation, so the Ubuntu VMs need that allocation while they are being installed. We will create fresh VMs and leave the existing registered VMs untouched.
+
+Ubuntu publishes this file as the amd64 Ubuntu Server 26.04.1 LTS image. Its published SHA-256 value is `cc8a95cde20f6ced61a322420de00f10cc3c90ced545daa46cb9c1a117f1d927` in the [official checksum list](https://releases.ubuntu.com/26.04/SHA256SUMS). The check matched; the local file path is omitted from this public record.
+
+## Goal
+
+Carry one endpoint's VLAN 10 traffic through an access switch and CORE-DIST to OPNsense, then test that the endpoint reaches its gateway. This small path checks the VirtualBox and Open vSwitch behavior before we expand the design.
+
+## Stage 1 task tracker
+
+**Stage status: in progress.** Preflight is complete. `OSL-CORE-DIST` has Ubuntu Server and Open vSwitch installed, and its first adapter is mapped; the VLAN path is not built yet. I’ll update this list as you complete each task and tell you explicitly when a checkpoint and the whole stage are done.
+
+| # | Task | Done when | Status |
+|---:|---|---|---|
+| 0 | Preflight | VirtualBox version and candidate IP range checked; Ubuntu ISO checksum matches Ubuntu's published value. | **Complete** |
+| 1 | Build `OSL-CORE-DIST` | Ubuntu Server is installed, Open vSwitch is installed, and we have identified which Linux interface maps to each VirtualBox adapter. | **Complete** — Open vSwitch 3.7.1 is active; VirtualBox Adapter 1 maps to Linux `enp0s3` by matching MAC addresses. SSH access is validated. See the [as-built record](../configs/virtualbox/osl-core-dist.md). |
+| 2 | Build `OSL-ACCESS-USER` | Ubuntu Server and Open vSwitch are installed; its interface-to-adapter map is recorded. | Not started |
+| 3 | Connect the virtual cables | The three named Internal Networks match the cable table below; each one has exactly two VM adapters; switch adapters use the tested promiscuous-mode setting. | Not started |
+| 4 | Add OPNsense | WAN uses VirtualBox NAT; its second adapter connects to CORE-DIST; VLAN 10 gateway `10.60.10.1` is configured. | Not started |
+| 5 | Add the endpoint | A Linux endpoint is attached through ACCESS-USER on VLAN 10 with static address `10.60.10.100/24` and gateway `10.60.10.1`. | Not started |
+| 6 | Validate the path | VLAN tagging and OVS forwarding are demonstrated; endpoint reaches its gateway and outbound Internet through OPNsense; prohibited management/inbound access is checked. | Not started |
+| 7 | Record the result | Sanitized as-built settings and test results are saved; the topology and wiki reflect what actually worked and any known limits. | Not started |
+
+I’ll call **Stage 1 complete** only after Tasks 1–7 are done, the expected and prohibited behavior has been tested, and the configuration and validation records are updated. Inter-VLAN isolation tests belong to Stage 2, when we add another zone.
+
+## Proposed VMs
+
+1. OPNsense firewall
+2. CORE-DIST switch running Linux/Open vSwitch
+3. ACCESS-USER switch running Linux/Open vSwitch
+4. Minimal Linux endpoint
+
+## Simulated cable map
+
+| Cable | VirtualBox Internal Network name | Endpoint A | Endpoint B |
+|---|---|---|---|
+| Firewall to core | `LAB-PROOF-OPN-CORE` | OPNsense Adapter 2 | CORE-DIST Adapter 1 |
+| Core to access | `LAB-PROOF-CORE-ACCESS` | CORE-DIST Adapter 2 | ACCESS-USER Adapter 1 |
+| Access to endpoint | `LAB-PROOF-ACCESS-ENDPOINT` | ACCESS-USER Adapter 2 | Linux endpoint Adapter 1 |
+
+OPNsense Adapter 1 will use per-VM NAT for its WAN connection. No other adapter is assigned to NAT in this proof. Every Internal Network name represents a single cable and should have exactly two attached VM adapters.
+
+## VLAN behavior to learn
+
+- VLAN 10 is carried tagged on the OPNsense-to-core and core-to-access trunks.
+- The access switch endpoint port presents VLAN 10 as untagged Ethernet to the Linux endpoint.
+- OPNsense has a VLAN 10 interface on its trunk and will be the endpoint's proposed gateway, `10.60.10.1`.
+- The endpoint's candidate address is `10.60.10.100/24`; configure this only after confirming the VLAN path and gateway plan.
+- Open vSwitch forwards frames between its separate VirtualBox adapter segments. If two VMs attach directly to the same Internal Network, they bypass the switch VM and that does not prove OVS switching.
+
+Switch adapter Promiscuous Mode must be set to **Allow All** where needed for OVS to receive frames addressed to downstream devices. We will record and test the exact setting on this VirtualBox build.
+
+## Success checks
+
+1. Each virtual cable has only its two intended adapter endpoints.
+2. The Linux endpoint sends and receives frames through ACCESS-USER and CORE-DIST.
+3. VLAN 10 reaches the OPNsense VLAN interface, and the endpoint can reach the gateway.
+4. The endpoint reaches the Internet only through OPNsense, using the configured outbound NAT and policy.
+5. The endpoint cannot access the firewall's administrative interface, and no unsolicited WAN path is published to it.
+6. We record actual commands, output, and any fixes. Do not mark success based only on the diagram or VM power state.
+
+## Memory plan
+
+Install Linux VMs one at a time with 1.5 GB assigned. After each install, test the idle server and Open vSwitch services at 512 MB; try 256 MB only if the service remains stable and forwarding tests pass. The 256 MB value is a possible post-install runtime target, not an Ubuntu installer requirement. Recheck host RAM before powering on OPNsense and all three Linux VMs together. [Ubuntu Server download and requirements](https://ubuntu.com/download/server).
+
+## Before creating VMs
+
+The Ubuntu ISO checksum is verified. If the ISO is downloaded again or replaced, repeat the check before using the new copy. Before creating OPNsense, we will select and verify its installer separately. Temporary NAT on a switch VM is only for initial Ubuntu/package setup; reconfigure it to its named Internal Network before testing OVS forwarding.
+
+## Install `OSL-CORE-DIST`
+
+Use these choices during the Ubuntu Server installer. Ubuntu's basic install guide recommends its defaults for a straightforward first server install. [Ubuntu Server basic installation](https://ubuntu.com/server/docs/installation/)
+
+1. **Language and keyboard:** choose English and the keyboard layout that matches your physical keyboard.
+2. **Installer update:** accept an installer update if it is offered.
+3. **Install type:** choose the standard Ubuntu Server, or the minimized Server option if offered. Do not install a desktop environment; this VM's job is switching.
+4. **Network:** Adapter 1 is temporarily NAT, so accept its automatic DHCP configuration. Leave proxy and mirror at their defaults.
+5. **Storage:** use the entire `VBOX HARDDISK` virtual disk and the guided/default layout. This is the VM's empty 8 GB virtual disk, not the Windows host disk. Do not enable disk encryption for this learning VM.
+6. **Profile:** hostname `osl-core-dist`; username `coredist` (the account created for this VM); use a unique passphrase. Never add the password to this repository or send it in chat.
+7. **Ubuntu Pro:** skip for this lab.
+8. **SSH:** leave OpenSSH unselected for the first install; we can enable remote administration later after the network path is ready.
+9. **Featured snaps:** select none.
+10. **Install and reboot:** confirm the disk changes, wait for installation to finish, reboot, and remove the ISO from VirtualBox's virtual optical drive if prompted. Log in as `coredist`.
+
+Ubuntu Server's guide describes the default network, proxy, mirror, guided-storage, profile, SSH, and snap screens. The minimized option and exact labels may vary; use the closest matching option above and pause if the installer shows a warning or a different disk than the 8 GB virtual disk.
+
+This installs the operating system only. Open vSwitch will be installed and configured as the next part of Task 1. Keep Adapter 1 on NAT only until we have installed the needed package; then switch it to the planned Internal Network cable.
+
+In PowerShell, after replacing the path with the ISO's actual location, run:
+
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath 'C:\path\to\ubuntu-26.04.1-live-server-amd64.iso'
+```
+
+Compare the `Hash` value with the published value above. If they differ, do not use that file; download a fresh copy from Ubuntu and verify again.
+
+## SSH access to `OSL-CORE-DIST` during setup
+
+For initial setup, install OpenSSH Server in Ubuntu while Adapter 1 is still attached to VirtualBox NAT:
+
+```bash
+sudo apt update
+sudo apt install -y openssh-server
+sudo systemctl enable --now ssh
+systemctl is-active ssh
+```
+
+In VirtualBox, open this VM's **Settings → Network → Adapter 1 → Advanced → Port Forwarding** and add a rule:
+
+| Name | Protocol | Host IP | Host Port | Guest IP | Guest Port |
+|---|---|---|---:|---|---:|
+| `osl-core-ssh` | TCP | `127.0.0.1` | `2222` | *(blank)* | `22` |
+
+From Windows PowerShell, connect with `ssh coredist@127.0.0.1 -p 2222`. Before accepting the first host key, compare its fingerprint with the value calculated on the VM console. Authenticate with the VM account password. This loopback-only rule accepts connections from this Windows host, not other devices on the LAN. Never forward SSH from the public Internet for this lab.
+
+This is a temporary setup path while Adapter 1 uses NAT. When that adapter becomes the planned CORE-DIST-to-OPNsense cable, the NAT forward stops working. Before making that change, establish and validate a suitable isolated management path, or use the VirtualBox console; do not leave an unplanned NAT interface on the switch VM.
+
+If Windows reports **connection refused**, check both ends: in Ubuntu, run `sudo systemctl enable --now ssh` and `sudo ss -lntp | grep ':22'` to confirm `sshd` listens on port 22. In VirtualBox, confirm Adapter 1 is enabled and attached to **NAT**, and that the TCP rule maps host `127.0.0.1:2222` to guest port `22` (guest IP blank). From Windows, `Test-NetConnection 127.0.0.1 -Port 2222` should show `TcpTestSucceeded: True` before retrying SSH.
+
+If SSH reports **REMOTE HOST IDENTIFICATION HAS CHANGED**, do not bypass the warning blindly. From the Ubuntu VM console, calculate the server's Ed25519 fingerprint with `sudo ssh-keygen -y -f /etc/ssh/ssh_host_ed25519_key | ssh-keygen -lf -`. Compare it with the fingerprint in the SSH warning. Only if they match and this is the intended VM, remove the stale client record in Windows PowerShell with `ssh-keygen -R "[127.0.0.1]:2222"`, then reconnect and accept the verified key. If they do not match, stop and check which VM the NAT rule points to.
+
+## Build `OSL-ACCESS-USER`
+
+Create the second headless Ubuntu Server VM with **1 vCPU, 1.5 GB RAM during installation, and an 8 GB dynamically allocated disk**. Shut down CORE-DIST while installing this guest so only one Linux VM needs installation memory at a time. Attach only Adapter 1 as **NAT** for package downloads; do not attach the lab cables yet. Install Ubuntu with the same default choices described for `OSL-CORE-DIST`, using hostname `osl-access-user`, account `accessadmin`, and a unique passphrase. This is a separate VM and should have a different password. Unlike the first install, select **Install OpenSSH server** so SSH is available after reboot.
+
+Before booting the new VM, add its own loopback-only NAT forwarding rule so it does not conflict with CORE-DIST:
+
+| Name | Protocol | Host IP | Host Port | Guest IP | Guest Port |
+|---|---|---|---:|---|---:|
+| `osl-access-ssh` | TCP | `127.0.0.1` | `2223` | *(blank)* | `22` |
+
+After installation, connect from Windows with `ssh accessadmin@127.0.0.1 -p 2223`. Verify the fingerprint from the VM console before accepting a first host key. In the SSH session, ensure SSH and Open vSwitch are installed, then collect the interface map:
+
+```bash
+sudo apt update
+sudo apt install -y openssh-server openvswitch-switch
+sudo systemctl enable --now ssh
+sudo systemctl is-active ssh openvswitch-switch
+sudo ovs-vsctl show
+ip -o link show
+```
+
+Compare each Linux interface MAC with the adapter MAC shown by VirtualBox before recording a mapping. Keep both switch VMs on temporary NAT until the switch software is installed and the port mapping is recorded. When the output is ready, update the [as-built config records](../configs/virtualbox/README.md).
