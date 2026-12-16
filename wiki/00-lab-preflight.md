@@ -34,7 +34,11 @@ Draw the first four-VM path before creating VMs:
 
 `Linux endpoint — access switch — CORE-DIST — OPNsense — NAT/Internet`
 
+<<<<<<< HEAD
 Each dash is a separate two-ended VirtualBox Internal Network cable except the OPNsense WAN, which uses per-VM NAT. The proposed Internal Network names are `LAB-PROOF-OPN-CORE`, `LAB-PROOF-CORE-ACCESS`, and `LAB-PROOF-ACCESS-ENDPOINT`. Each name represents one cable with exactly two attached adapters.
+=======
+Each dash is a separate two-ended VirtualBox Internal Network cable except the OPNsense WAN, which uses per-VM NAT. The next step is to define the names of those three internal cable segments and identify which adapter number on each VM will connect to each end.
+>>>>>>> 6c660865e55a9a0d38328da9d029a81db12ac4c4
 
 ## Recheck commands
 
