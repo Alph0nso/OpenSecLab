@@ -13,12 +13,12 @@ Carry one endpoint's VLAN 10 traffic through an access switch and CORE-DIST to O
 **Stage status: in progress.** Preflight is complete. `OSL-CORE-DIST` has Ubuntu Server and Open vSwitch installed, and its first adapter is mapped. `OSL-ACCESS-USER` has Ubuntu installed and is in progress. The VLAN path is not built yet. I’ll update this list as you complete each task and tell you explicitly when a checkpoint and the whole stage are done.
 
 | # | Task | Done when | Status |
-| ---: | --- | --- | --- |
+|---:|---|---|---|
 | 0 | Preflight | VirtualBox version and candidate IP range checked; Ubuntu ISO checksum matches Ubuntu's published value. | **Complete** |
 | 1 | Build `OSL-CORE-DIST` | Ubuntu Server is installed, Open vSwitch is installed, and we have identified which Linux interface maps to each VirtualBox adapter. | **Complete** — Open vSwitch 3.7.1 is active; VirtualBox Adapter 1 maps to Linux `enp0s3` by matching MAC addresses. SSH access is validated. See the [as-built record](../configs/virtualbox/osl-core-dist.md). |
 | 2 | Build `OSL-ACCESS-USER` | Ubuntu Server and Open vSwitch are installed; its interface-to-adapter map is recorded. | **Complete** — SSH and Open vSwitch 3.7.1 are active; Adapter 1 maps to Linux `enp0s3` by matching MAC addresses. See the [as-built record](../configs/virtualbox/osl-access-user.md). |
-| 3 | Connect the virtual cables | The three named Internal Networks match the cable table below; each one has exactly two VM adapters; switch adapters use the tested promiscuous-mode setting. | **In progress** — `LAB-PROOF-CORE-ACCESS` is attached to CORE-DIST Adapter 2 and ACCESS-USER Adapter 2 with Allow All on both ends. ACCESS-USER Adapter 1 remains NAT for temporary SSH. OVS bridges and frame forwarding are not configured or tested. |
-| 4 | Add OPNsense | WAN uses VirtualBox NAT; its second adapter connects to CORE-DIST; VLAN 10 gateway `10.60.10.1` is configured. | Not started |
+| 3 | Connect the virtual cables | The three named Internal Networks match the cable table below; each one has exactly two VM adapters; switch adapters use the tested promiscuous-mode setting. | **In progress** — `LAB-PROOF-CORE-ACCESS` connects CORE-DIST Adapter 2 to ACCESS-USER Adapter 2; `LAB-PROOF-OPN-CORE` connects CORE-DIST Adapter 3 to OPNsense Adapter 2. Both core-facing OVS adapters use Allow All. CORE-DIST `br0` includes `enp0s8` and `enp0s9`; ACCESS-USER `br0` currently includes its core-facing `enp0s8`. Both NAT management interfaces remain outside their bridges. The endpoint cable/port and VLAN 10 configuration are pending; end-to-end forwarding has not been tested. |
+| 4 | Add OPNsense | WAN uses VirtualBox NAT; its second adapter connects to CORE-DIST; VLAN 10 gateway `10.60.10.1` is configured. | **In progress** — OPNsense 26.7 installed; WAN `le0` gets DHCP from NAT; LAN `le1` is temporarily `192.168.1.1/24`. VLAN 10 remains to be configured. See the [as-built record](../configs/opnsense/osl-opnsense.md). |
 | 5 | Add the endpoint | A Linux endpoint is attached through ACCESS-USER on VLAN 10 with static address `10.60.10.100/24` and gateway `10.60.10.1`. | Not started |
 | 6 | Validate the path | VLAN tagging and OVS forwarding are demonstrated; endpoint reaches its gateway and outbound Internet through OPNsense; prohibited management/inbound access is checked. | Not started |
 | 7 | Record the result | Sanitized as-built settings and test results are saved; the topology and wiki reflect what actually worked and any known limits. | Not started |
@@ -37,7 +37,7 @@ I’ll call **Stage 1 complete** only after Tasks 1–7 are done, the expected a
 Adapter 1 on each switch VM currently remains on per-VM NAT for temporary loopback-only SSH access. Keep those management interfaces out of every OVS bridge. The existing CORE-DIST-to-ACCESS-USER cable uses Adapter 2 on both VMs. The planned OPNsense and endpoint links use Adapter 3 on the relevant switch so the current management access is preserved during setup. This is a staged lab arrangement; replace the switch NAT management path with the designed MGMT VLAN and a dedicated PAW/jump host as that management stage is built. Do not use CORE-DIST as the jump host.
 
 | Cable | VirtualBox Internal Network name | Endpoint A | Endpoint B |
-| --- | --- | --- | --- |
+|---|---|---|---|
 | Firewall to core | `LAB-PROOF-OPN-CORE` | OPNsense Adapter 2 | CORE-DIST Adapter 3 |
 | Core to access | `LAB-PROOF-CORE-ACCESS` | CORE-DIST Adapter 2 | ACCESS-USER Adapter 2 |
 | Access to endpoint | `LAB-PROOF-ACCESS-ENDPOINT` | ACCESS-USER Adapter 3 | Linux endpoint Adapter 1 |
@@ -80,13 +80,28 @@ Create `OSL-OPNSENSE` with **2 vCPUs, 3 GB RAM, and a 16 GB dynamically allocate
 Use the BSD / FreeBSD 64-bit guest type and default BIOS boot. Configure:
 
 | Adapter | Attachment | Purpose |
-| --- | --- | --- |
+|---|---|---|
 | 1 | NAT | WAN / outbound Internet |
 | 2 | Internal Network `LAB-PROOF-OPN-CORE` | LAN trunk toward CORE-DIST Adapter 3 |
 
 With the VMs powered off, add CORE-DIST Adapter 3 to the same `LAB-PROOF-OPN-CORE` Internal Network and set that OVS-facing adapter to Promiscuous Mode **Allow All**. Keep CORE-DIST Adapter 1 on its loopback-only NAT SSH access and Adapter 2 on `LAB-PROOF-CORE-ACCESS`; do not bridge Adapter 1 into OVS.
 
-Boot the DVD ISO and log in to the live installer as `installer` with the published initial password `opnsense`. Use the guided installer on the VM's empty virtual disk, choose a single-disk ZFS install, and set a unique root password. Reboot and detach the ISO when installation finishes. At interface assignment, identify the NICs using their VirtualBox adapter order/MAC: Adapter 1 is WAN and Adapter 2 is LAN. Record the actual FreeBSD interface names before assigning. Keep configuration on the console for now; VLANs and the web GUI path will be configured after the OVS bridges are ready. [OPNsense virtual install guidance](https://docs.opnsense.org/manual/virtuals.html) · [Initial install guide](https://docs.opnsense.org/manual/install.html)
+### Installer choices
+
+1. Start `OSL-OPNSENSE` from the DVD ISO. At the live console, log in as `installer` with the published initial password `opnsense` to launch the installer. This is the installer account; create a unique root password during setup.
+2. **Keymap:** accept the default unless it does not match your keyboard.
+3. **Filesystem:** choose ZFS. With one virtual disk, choose the default single-disk stripe.
+4. **Disk:** select the empty virtual disk that is about 16 GB. Confirm the erase prompt only after verifying it is the VM's virtual disk; this does not refer to a Windows host disk.
+5. **Root password:** set a unique password and store it securely. Do not put it in this repository or send it in chat.
+6. **Complete Install:** select the complete-install option and reboot when prompted. Eject the ISO from VirtualBox's virtual optical drive so the VM starts from its virtual disk.
+
+After installation, assign interfaces at the OPNsense console if prompted. Do not create VLANs in the installer. Map the WAN interface to VirtualBox Adapter 1 (NAT) and LAN to Adapter 2 (`LAB-PROOF-OPN-CORE`). Interface names can differ; identify them using the VirtualBox adapter order and MAC addresses, then record the actual names. Allow WAN to use DHCP from VirtualBox NAT. The LAN/web-management path and VLAN 10 will be configured only after the OVS bridges are ready; for now, keep using the local console. OPNsense's live installer uses `installer` / `opnsense` by default, and its official guidance documents ZFS and the virtual-install requirements. [OPNsense virtual install guidance](https://docs.opnsense.org/manual/virtuals.html) · [Initial install guide](https://docs.opnsense.org/manual/install.html)
+
+### First installed-boot console menu
+
+At `Enter an option:`, first read the WAN/LAN summary printed above the menu. If WAN is the NAT adapter and has a DHCP address, and LAN is the internal adapter, leave the assignments as they are; you do not need to choose a menu option now. A typical interface display is WAN on the first NIC (often `em0`) with DHCP and LAN on the second NIC (often `em1`) with the temporary default `192.168.1.1/24`. Names and addresses can differ, so verify against adapter order/MAC rather than assuming the examples.
+
+If the interfaces are unassigned or reversed, choose **1) Assign Interfaces**. Decline VLAN setup for now. Assign WAN to Adapter 1 (NAT), LAN to Adapter 2 (`LAB-PROOF-OPN-CORE`), leave optional interfaces blank, and confirm. If the menu later asks for IP settings, keep WAN on DHCP and leave the temporary LAN address as `192.168.1.1/24` for now. This LAN is on an isolated VirtualBox Internal Network; we will replace its temporary parent-interface configuration with the VLAN 10 gateway after the OVS path is built. Do not try the web GUI yet; the OVS bridges are not ready.
 
 ## Install `OSL-CORE-DIST`
 
@@ -132,9 +147,9 @@ The VM targeted by a NAT port-forward must be powered on, have its NAT adapter c
 
 In VirtualBox, open this VM's **Settings → Network → Adapter 1 → Advanced → Port Forwarding** and add a rule:
 
-| Name           | Protocol | Host IP     | Host Port | Guest IP  | Guest Port |
-| -------------- | -------- | ----------- | --------- | --------- | ---------- |
-| `osl-core-ssh` | TCP      | `127.0.0.1` | `2222`    | *(blank)* | `22`       |
+| Name | Protocol | Host IP | Host Port | Guest IP | Guest Port |
+|---|---|---|---:|---|---:|
+| `osl-core-ssh` | TCP | `127.0.0.1` | `2222` | *(blank)* | `22` |
 
 From Windows PowerShell, connect with `ssh coredist@127.0.0.1 -p 2222`. Before accepting the first host key, compare its fingerprint with the value calculated on the VM console. Authenticate with the VM account password. This loopback-only rule accepts connections from this Windows host, not other devices on the LAN. Never forward SSH from the public Internet for this lab.
 
@@ -150,9 +165,9 @@ Create the second headless Ubuntu Server VM with **1 vCPU, 1.5 GB RAM during ins
 
 For immediate SSH directly from Windows, you can add this optional loopback-only NAT forwarding rule to ACCESS-USER before booting. It does not conflict with CORE-DIST because it uses a different host port:
 
-| Name             | Protocol | Host IP     | Host Port | Guest IP  | Guest Port |
-|------------------|----------|-------------|-----------|-----------|------------|
-| `osl-access-ssh` | TCP      | `127.0.0.1` | `2223`    | *(blank)* | `22`       |
+| Name | Protocol | Host IP | Host Port | Guest IP | Guest Port |
+|---|---|---|---:|---|---:|
+| `osl-access-ssh` | TCP | `127.0.0.1` | `2223` | *(blank)* | `22` |
 
 If this optional rule is configured, connect directly from Windows with `ssh accessadmin@127.0.0.1 -p 2223` after verifying the host key. Otherwise, use the VirtualBox console for setup for now. The planned alternative is to connect to CORE-DIST on its existing SSH path and use it as an SSH jump host after the core-to-access link and management addressing are configured. Per-VM NAT does not let the guests reach each other by default, so a jump connection cannot work until that path exists. In the SSH session or console, ensure SSH and Open vSwitch are installed, then collect the interface map:
 

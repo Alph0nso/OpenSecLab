@@ -2,4 +2,4 @@
 
 Record sanitized VM names/roles, VirtualBox version, assigned CPU/RAM/disk, adapter type, network attachment, and cable mapping here after each VM is created. Do not copy the full machine `.vbox` file into the repository; it can contain host-specific paths and identifiers.
 
-Current status: `OSL-CORE-DIST` and `OSL-ACCESS-USER` have Ubuntu Server and Open vSwitch installed, with Adapter 1 mapped in each VM; see the [CORE-DIST](osl-core-dist.md) and [ACCESS-USER](osl-access-user.md) records. The Stage 1 cable connections remain to be built and validated. The cable map in the [wiki](../../wiki/01-first-vlan-path.md) remains proposed until those links are configured and tested.
+Current status: `OSL-CORE-DIST`, `OSL-ACCESS-USER`, and `OSL-OPNSENSE` are installed; see the [CORE-DIST](osl-core-dist.md), [ACCESS-USER](osl-access-user.md), and [OPNsense](../opnsense/osl-opnsense.md) records. The switch and firewall cables are attached, but OVS bridges and end-to-end forwarding remain unconfigured and untested. The endpoint cable is still planned in the [wiki](../../wiki/01-first-vlan-path.md).

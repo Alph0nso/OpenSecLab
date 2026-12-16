@@ -1,5 +1,7 @@
 # OPNsense Configuration Records
 
-When the firewall VM is configured, record the OPNsense version, physical/virtual NIC mapping, VLAN interfaces, gateway addresses, DHCP status, NAT behavior, and a sanitized rule summary. Record actual rule behavior separately in `validation/`.
+# OPNsense Configuration Records
 
-Current status: not installed or configured. The enterprise design is proposed only.
+Keep sanitized VM settings and as-built OPNsense interface and policy records here. Never commit passwords, private keys, or full unredacted exports.
+
+- [OSL-OPNSENSE as-built record](osl-opnsense.md)
