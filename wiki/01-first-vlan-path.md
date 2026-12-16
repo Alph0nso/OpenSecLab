@@ -13,7 +13,7 @@ Carry one endpoint's VLAN 10 traffic through an access switch and CORE-DIST to O
 **Stage status: in progress.** Preflight is complete. `OSL-CORE-DIST` has Ubuntu Server and Open vSwitch installed, and its first adapter is mapped. `OSL-ACCESS-USER` has Ubuntu installed and is in progress. The VLAN path is not built yet. I’ll update this list as you complete each task and tell you explicitly when a checkpoint and the whole stage are done.
 
 | # | Task | Done when | Status |
-|---:|---|---|---|
+| ---: | --- | --- | --- |
 | 0 | Preflight | VirtualBox version and candidate IP range checked; Ubuntu ISO checksum matches Ubuntu's published value. | **Complete** |
 | 1 | Build `OSL-CORE-DIST` | Ubuntu Server is installed, Open vSwitch is installed, and we have identified which Linux interface maps to each VirtualBox adapter. | **Complete** — Open vSwitch 3.7.1 is active; VirtualBox Adapter 1 maps to Linux `enp0s3` by matching MAC addresses. SSH access is validated. See the [as-built record](../configs/virtualbox/osl-core-dist.md). |
 | 2 | Build `OSL-ACCESS-USER` | Ubuntu Server and Open vSwitch are installed; its interface-to-adapter map is recorded. | **Complete** — SSH and Open vSwitch 3.7.1 are active; Adapter 1 maps to Linux `enp0s3` by matching MAC addresses. See the [as-built record](../configs/virtualbox/osl-access-user.md). |
@@ -37,7 +37,7 @@ I’ll call **Stage 1 complete** only after Tasks 1–7 are done, the expected a
 Adapter 1 on each switch VM currently remains on per-VM NAT for temporary loopback-only SSH access. Keep those management interfaces out of every OVS bridge. The existing CORE-DIST-to-ACCESS-USER cable uses Adapter 2 on both VMs. The planned OPNsense and endpoint links use Adapter 3 on the relevant switch so the current management access is preserved during setup. This is a staged lab arrangement; replace the switch NAT management path with the designed MGMT VLAN and a dedicated PAW/jump host as that management stage is built. Do not use CORE-DIST as the jump host.
 
 | Cable | VirtualBox Internal Network name | Endpoint A | Endpoint B |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Firewall to core | `LAB-PROOF-OPN-CORE` | OPNsense Adapter 2 | CORE-DIST Adapter 3 |
 | Core to access | `LAB-PROOF-CORE-ACCESS` | CORE-DIST Adapter 2 | ACCESS-USER Adapter 2 |
 | Access to endpoint | `LAB-PROOF-ACCESS-ENDPOINT` | ACCESS-USER Adapter 3 | Linux endpoint Adapter 1 |
@@ -80,7 +80,7 @@ Create `OSL-OPNSENSE` with **2 vCPUs, 3 GB RAM, and a 16 GB dynamically allocate
 Use the BSD / FreeBSD 64-bit guest type and default BIOS boot. Configure:
 
 | Adapter | Attachment | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | 1 | NAT | WAN / outbound Internet |
 | 2 | Internal Network `LAB-PROOF-OPN-CORE` | LAN trunk toward CORE-DIST Adapter 3 |
 
@@ -132,9 +132,9 @@ The VM targeted by a NAT port-forward must be powered on, have its NAT adapter c
 
 In VirtualBox, open this VM's **Settings → Network → Adapter 1 → Advanced → Port Forwarding** and add a rule:
 
-| Name | Protocol | Host IP | Host Port | Guest IP | Guest Port |
-|---|---|---|---:|---|---:|
-| `osl-core-ssh` | TCP | `127.0.0.1` | `2222` | *(blank)* | `22` |
+| Name           | Protocol | Host IP     | Host Port | Guest IP  | Guest Port |
+| -------------- | -------- | ----------- | --------- | --------- | ---------- |
+| `osl-core-ssh` | TCP      | `127.0.0.1` | `2222`    | *(blank)* | `22`       |
 
 From Windows PowerShell, connect with `ssh coredist@127.0.0.1 -p 2222`. Before accepting the first host key, compare its fingerprint with the value calculated on the VM console. Authenticate with the VM account password. This loopback-only rule accepts connections from this Windows host, not other devices on the LAN. Never forward SSH from the public Internet for this lab.
 
@@ -150,9 +150,9 @@ Create the second headless Ubuntu Server VM with **1 vCPU, 1.5 GB RAM during ins
 
 For immediate SSH directly from Windows, you can add this optional loopback-only NAT forwarding rule to ACCESS-USER before booting. It does not conflict with CORE-DIST because it uses a different host port:
 
-| Name | Protocol | Host IP | Host Port | Guest IP | Guest Port |
-|---|---|---|---:|---|---:|
-| `osl-access-ssh` | TCP | `127.0.0.1` | `2223` | *(blank)* | `22` |
+| Name             | Protocol | Host IP     | Host Port | Guest IP  | Guest Port |
+|------------------|----------|-------------|-----------|-----------|------------|
+| `osl-access-ssh` | TCP      | `127.0.0.1` | `2223`    | *(blank)* | `22`       |
 
 If this optional rule is configured, connect directly from Windows with `ssh accessadmin@127.0.0.1 -p 2223` after verifying the host key. Otherwise, use the VirtualBox console for setup for now. The planned alternative is to connect to CORE-DIST on its existing SSH path and use it as an SSH jump host after the core-to-access link and management addressing are configured. Per-VM NAT does not let the guests reach each other by default, so a jump connection cannot work until that path exists. In the SSH session or console, ensure SSH and Open vSwitch are installed, then collect the interface map:
 
