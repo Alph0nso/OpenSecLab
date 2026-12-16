@@ -122,7 +122,7 @@ The configuration is designed to persist across reboots.
 
 See the architecture document for the detailed Netplan configuration:
 
-[Network Architecture and Implementation](../architecture/topology.md)
+[Historical project architecture](../../../original-project.md)
 
 ## 9. Verification
 
@@ -157,6 +157,6 @@ IPv6 addressing and forwarding are also outside the current Stage 1 implementati
 ## 11. Related Documentation
 
 - [Stage 1 Overview](README.md)
-- [Network Architecture](../architecture/topology.md)
+- [Historical project architecture](../../../original-project.md)
 - [Routing](routing.md)
 - [DHCP Investigation](../../labs/stage-01-networking/04-dhcp-investigation.md)

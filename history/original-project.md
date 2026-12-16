@@ -1,5 +1,7 @@
 # OpenSecLab — Project Evolution
 
+> **Historical note:** The Generation 2 six-zone OPNsense/VLAN design below was a proposal and was not deployed. It has been superseded as the rebuild baseline by the clean-slate design in [architecture overview](../architecture/README.md). Keep this file as a record of project evolution; use `architecture/` for the current design.
+
 ## 1. Introduction
 
 OpenSecLab began as a practical networking laboratory built to understand how networks operate, how systems communicate, and how network security controls are implemented.
@@ -192,9 +194,9 @@ The original topology is preserved separately from the new authoritative archite
 
 ---
 
-## 7. Current Project Status
+## 7. Status at the Time of the Generation 2 Proposal
 
-The enterprise architecture is being documented before implementation.
+This table records project status when the Generation 2 proposal was written. It is historical and does not describe the current clean-slate enterprise design.
 
 | Area | Status |
 |---|---|
@@ -211,7 +213,7 @@ The enterprise architecture is being documented before implementation.
 | Wazuh | Not implemented |
 | Suricata | Not implemented |
 
-Statuses will be updated as implementation and validation are completed.
+Use the current status in the root README and `architecture/` documents for the rebuild.
 
 ---
 
