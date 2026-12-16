@@ -34,15 +34,15 @@ I’ll call **Stage 1 complete** only after Tasks 1–7 are done, the expected a
 
 ## Simulated cable map
 
-The table below is the proposed final adapter map. Current setup note: the CORE-DIST-to-ACCESS-USER virtual cable is attached to **Adapter 2 on both VMs** so ACCESS-USER can retain Adapter 1 NAT during setup. This temporary port assignment is recorded in each switch's as-built config; it does not mean OVS is forwarding traffic yet.
+Adapter 1 on each switch VM currently remains on per-VM NAT for temporary loopback-only SSH access. Keep those management interfaces out of every OVS bridge. The existing CORE-DIST-to-ACCESS-USER cable uses Adapter 2 on both VMs. The planned OPNsense and endpoint links use Adapter 3 on the relevant switch so the current management access is preserved during setup. This is a staged lab arrangement; replace the switch NAT management path with the designed MGMT VLAN and a dedicated PAW/jump host as that management stage is built. Do not use CORE-DIST as the jump host.
 
 | Cable | VirtualBox Internal Network name | Endpoint A | Endpoint B |
 |---|---|---|---|
-| Firewall to core | `LAB-PROOF-OPN-CORE` | OPNsense Adapter 2 | CORE-DIST Adapter 1 |
-| Core to access | `LAB-PROOF-CORE-ACCESS` | CORE-DIST Adapter 2 | ACCESS-USER Adapter 1 |
-| Access to endpoint | `LAB-PROOF-ACCESS-ENDPOINT` | ACCESS-USER Adapter 2 | Linux endpoint Adapter 1 |
+| Firewall to core | `LAB-PROOF-OPN-CORE` | OPNsense Adapter 2 | CORE-DIST Adapter 3 |
+| Core to access | `LAB-PROOF-CORE-ACCESS` | CORE-DIST Adapter 2 | ACCESS-USER Adapter 2 |
+| Access to endpoint | `LAB-PROOF-ACCESS-ENDPOINT` | ACCESS-USER Adapter 3 | Linux endpoint Adapter 1 |
 
-OPNsense Adapter 1 will use per-VM NAT for its WAN connection. No other adapter is assigned to NAT in this proof. Every Internal Network name represents a single cable and should have exactly two attached VM adapters.
+Correction to the proposed cable table: the actual CORE-DIST-to-ACCESS-USER link uses ACCESS-USER Adapter 2, not Adapter 1, as confirmed in VirtualBox. Every Internal Network name represents one cable and should have exactly two attached VM adapters. OPNsense Adapter 1 uses per-VM NAT for WAN; the switch VMs' NAT adapters are setup-only management links and must not be bridged into the data path.
 
 ## VLAN behavior to learn
 
@@ -69,7 +69,24 @@ Install Linux VMs one at a time with 1.5 GB assigned. After each install, test t
 
 ## Before creating VMs
 
-The Ubuntu ISO checksum is verified. If the ISO is downloaded again or replaced, repeat the check before using the new copy. Before creating OPNsense, we will select and verify its installer separately. Temporary NAT on a switch VM is only for initial Ubuntu/package setup; reconfigure it to its named Internal Network before testing OVS forwarding.
+The Ubuntu ISO checksum is verified. If the ISO is downloaded again or replaced, repeat the check before using the new copy. Verify the OPNsense image separately. The loopback-only SSH forwards on switch Adapter 1 are temporary setup access; never add those NICs to OVS bridges. Replace them with the designed management VLAN and a dedicated PAW/jump host when that stage is ready.
+
+## Build `OSL-OPNSENSE`
+
+Download the current stable **amd64 DVD ISO** from the [official OPNsense download page](https://opnsense.org/download/) and verify it using the [official checksum/signature instructions](https://docs.opnsense.org/manual/install.html#download-and-verification). Choose the DVD image for VirtualBox's VGA console, not the serial or nano image, and do not commit the ISO to Git.
+
+Create `OSL-OPNSENSE` with **2 vCPUs, 3 GB RAM, and a 16 GB dynamically allocated disk**. OPNsense lists 3 GB RAM as its minimum and 8 GB as the minimum recommended virtual disk size; the larger disk leaves room for updates and logs. Keep both Ubuntu switch VMs powered off during installation.
+
+Use the BSD / FreeBSD 64-bit guest type and default BIOS boot. Configure:
+
+| Adapter | Attachment | Purpose |
+|---|---|---|
+| 1 | NAT | WAN / outbound Internet |
+| 2 | Internal Network `LAB-PROOF-OPN-CORE` | LAN trunk toward CORE-DIST Adapter 3 |
+
+With the VMs powered off, add CORE-DIST Adapter 3 to the same `LAB-PROOF-OPN-CORE` Internal Network and set that OVS-facing adapter to Promiscuous Mode **Allow All**. Keep CORE-DIST Adapter 1 on its loopback-only NAT SSH access and Adapter 2 on `LAB-PROOF-CORE-ACCESS`; do not bridge Adapter 1 into OVS.
+
+Boot the DVD ISO and log in to the live installer as `installer` with the published initial password `opnsense`. Use the guided installer on the VM's empty virtual disk, choose a single-disk ZFS install, and set a unique root password. Reboot and detach the ISO when installation finishes. At interface assignment, identify the NICs using their VirtualBox adapter order/MAC: Adapter 1 is WAN and Adapter 2 is LAN. Record the actual FreeBSD interface names before assigning. Keep configuration on the console for now; VLANs and the web GUI path will be configured after the OVS bridges are ready. [OPNsense virtual install guidance](https://docs.opnsense.org/manual/virtuals.html) · [Initial install guide](https://docs.opnsense.org/manual/install.html)
 
 ## Install `OSL-CORE-DIST`
 
