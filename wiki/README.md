@@ -21,7 +21,7 @@ The lab models enterprise roles on one Windows 11 PC with an i5-4460, 16 GB RAM,
 ## Lab journal
 
 - [Lab 0: Host and address preflight](00-lab-preflight.md) — first read-only checks and what they mean.
-- [Lab 1: First VLAN path plan](01-first-vlan-path.md) — adapter map for the small four-VM proof (not built yet).
+- [Lab 1: First VLAN path plan](01-first-vlan-path.md) — four-VM adapter map, configured VLAN 10 switch path and gateway, and remaining endpoint validation.
 
 ## Project records
 
@@ -45,9 +45,9 @@ Follow the stages in order. Each stage should produce a short note with the date
 
 **Learn:** VirtualBox Internal Networks act as virtual Ethernet segments. A segment is one simulated cable; the two adapters at its ends attach to that same name. Open vSwitch must sit between separate segments to do the switching. A VLAN trunk carries tagged traffic; an access link connects an endpoint to one VLAN.
 
-**Do:** start with four VMs: OPNsense, CORE-DIST, one access switch, and one lightweight Linux endpoint. Connect one endpoint VLAN through the two switches to OPNsense. Use separate two-ended Internal Network segments for each simulated cable. Follow [the switch hierarchy](../architecture/topology.md#virtualbox-switch-hierarchy); keep within the four adapters shown in VirtualBox Manager.
+**Do:** start with four VMs: OPNsense, CORE-DIST, one access switch, and one lightweight Linux endpoint. Connect one endpoint VLAN through the two switches to OPNsense. Use separate two-ended Internal Network segments for each simulated cable. Follow [the switch hierarchy](../architecture/topology.md#virtualbox-switch-hierarchy); keep within the four adapters shown in VirtualBox Manager. Current checkpoint: VLAN 10 trunks, access port, and OPNsense gateway are configured; the endpoint is not yet configured with its final address.
 
-**Check:** verify link state and MAC learning at each switch, then verify the endpoint reaches only its intended gateway. Confirm a prohibited path is blocked. Test VLAN tag handling on this VirtualBox and adapter setup before expanding the tree. The design has not yet passed this proof.
+**Check:** verify link state and MAC learning at each switch, then verify the endpoint reaches only its intended gateway. Confirm a prohibited path is blocked. Test VLAN tag handling on this VirtualBox and adapter setup before expanding the tree. The gateway is configured; end-to-end and policy checks remain.
 
 ### 2. Add zones and firewall policy gradually
 

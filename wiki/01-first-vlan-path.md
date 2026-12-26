@@ -1,6 +1,6 @@
 # Lab 1: Plan the First VLAN Path
 
-**Status: installer verified; network exercise not built or validated.** On 2026-12-15, the SHA-256 reported for `ubuntu-26.04.1-live-server-amd64.iso` matched Ubuntu's published checksum. Ubuntu's download page lists 1.5 GB as the minimum system memory for ISO installation, so the Ubuntu VMs need that allocation while they are being installed. We will create fresh VMs and leave the existing registered VMs untouched.
+**Status: VLAN 10 gateway configured; endpoint and path validation remain in progress.** On 2026-12-15, the SHA-256 reported for `ubuntu-26.04.1-live-server-amd64.iso` matched Ubuntu's published checksum. Ubuntu's download page lists 1.5 GB as the minimum system memory for ISO installation, so the Ubuntu VMs need that allocation while they are being installed. The four-VM Stage 1 lab is now installed; the VLAN 10 gateway is configured, and endpoint addressing and network tests remain.
 
 Ubuntu publishes this file as the amd64 Ubuntu Server 26.04.1 LTS image. Its published SHA-256 value is `cc8a95cde20f6ced61a322420de00f10cc3c90ced545daa46cb9c1a117f1d927` in the [official checksum list](https://releases.ubuntu.com/26.04/SHA256SUMS). The check matched; the local file path is omitted from this public record.
 
@@ -10,18 +10,18 @@ Carry one endpoint's VLAN 10 traffic through an access switch and CORE-DIST to O
 
 ## Stage 1 task tracker
 
-**Stage status: in progress.** Preflight is complete. `OSL-CORE-DIST` has Ubuntu Server and Open vSwitch installed, and its first adapter is mapped. `OSL-ACCESS-USER` has Ubuntu installed and is in progress. The VLAN path is not built yet. I’ll update this list as you complete each task and tell you explicitly when a checkpoint and the whole stage are done.
+**Stage status: in progress.** Preflight, both switch installations, virtual cabling, and VLAN 10 gateway configuration are complete. Endpoint static addressing and end-to-end VLAN validation remain.
 
 | # | Task | Done when | Status |
 |---:|---|---|---|
 | 0 | Preflight | VirtualBox version and candidate IP range checked; Ubuntu ISO checksum matches Ubuntu's published value. | **Complete** |
 | 1 | Build `OSL-CORE-DIST` | Ubuntu Server is installed, Open vSwitch is installed, and we have identified which Linux interface maps to each VirtualBox adapter. | **Complete** — Open vSwitch 3.7.1 is active; VirtualBox Adapter 1 maps to Linux `enp0s3` by matching MAC addresses. SSH access is validated. See the [as-built record](../configs/virtualbox/osl-core-dist.md). |
-| 2 | Build `OSL-ACCESS-USER` | Ubuntu Server and Open vSwitch are installed; its interface-to-adapter map is recorded. | **In progress** — Ubuntu, SSH, and Open vSwitch 3.7.1 are ready; Adapter 1 maps to `enp0s3`. Compare the guest MAC for `enp0s8` with VirtualBox Adapter 2 to finish recording the map. See the [as-built record](../configs/virtualbox/osl-access-user.md). |
-| 3 | Connect the virtual cables | The three named Internal Networks match the cable table below; each one has exactly two VM adapters; switch adapters use the tested promiscuous-mode setting. | **In progress** — `LAB-PROOF-CORE-ACCESS` connects CORE-DIST Adapter 2 to ACCESS-USER Adapter 2; `LAB-PROOF-OPN-CORE` connects CORE-DIST Adapter 3 to OPNsense Adapter 2. Both core-facing OVS adapters use Allow All. CORE-DIST `br0` includes `enp0s8` and `enp0s9`; ACCESS-USER `br0` includes `enp0s8` and the new `enp0s9` endpoint-facing port. Both NAT management interfaces remain outside their bridges. Record the adapter setting changes and confirm the three exact VirtualBox internal-network pairings before closing this task. VLAN tagging remains pending. |
-| 4 | Add OPNsense | WAN uses VirtualBox NAT; its second adapter connects to CORE-DIST; VLAN 10 gateway `10.60.10.1` is configured. | **In progress** — OPNsense 26.7 installed; WAN `le0` gets DHCP from NAT; LAN `le1` is temporarily `192.168.1.1/24`. VLAN 10 remains to be configured. See the [as-built record](../configs/opnsense/osl-opnsense.md). |
-| 5 | Add the endpoint | A Linux endpoint is attached through ACCESS-USER on VLAN 10 with static address `10.60.10.100/24` and gateway `10.60.10.1`. | **In progress** — `OSL-USER-ENDPOINT` is running Ubuntu; its `enp0s8` currently has only an IPv6 link-local address, with no IPv4 address or route. Adapter mapping, DHCP, and the intended VLAN 10 configuration remain to be established. See [endpoint baseline validation](../validation/endpoint-baseline-2026-12-17.md). |
-| 6 | Validate the path | VLAN tagging and OVS forwarding are demonstrated; endpoint reaches its gateway and outbound Internet through OPNsense; prohibited management/inbound access is checked. | **In progress** — The temporary untagged ping from the endpoint to OPNsense `192.168.1.1` now succeeds after VirtualBox adapter setting changes. VLAN 10, outbound Internet, and prohibited-access checks remain. See [endpoint baseline validation](../validation/endpoint-baseline-2026-12-17.md). |
-| 7 | Record the result | Sanitized as-built settings and test results are saved; the topology and wiki reflect what actually worked and any known limits. | **In progress** — Interim switch and endpoint states are recorded; final as-built details and evidence depend on completing the network tests. |
+| 2 | Build `OSL-ACCESS-USER` | Ubuntu Server and Open vSwitch are installed; its interface-to-adapter map is recorded. | **Complete** — Adapter 1 maps to `enp0s3`, Adapter 2 to `enp0s8`, and Adapter 3 to `enp0s9`, matched by MAC. See the [as-built record](../configs/virtualbox/osl-access-user.md). |
+| 3 | Connect the virtual cables | The three named Internal Networks match the cable table below; each has exactly two VM adapters; switch links pass traffic. | **Complete** — `VBoxManage showvminfo` confirms the three two-ended, cable-connected links. Both OVS bridges contain their data ports, and the endpoint ping to OPNsense succeeds over the untagged path. See the [endpoint baseline validation](../validation/endpoint-baseline-2026-12-17.md). |
+| 4 | Add OPNsense | WAN uses VirtualBox NAT; its second adapter connects to CORE-DIST; VLAN 10 gateway `10.60.10.1` is configured. | **Complete** — Console shows LAN `le1_vlan10` at `10.60.10.1/24`; WAN `le0` remains on DHCPv4/v6. See the [as-built record](../configs/opnsense/osl-opnsense.md). |
+| 5 | Add the endpoint | A Linux endpoint is attached through ACCESS-USER on VLAN 10 with static address `10.60.10.100/24` and gateway `10.60.10.1`. | **In progress** — Active endpoint link is Adapter 2 on `LAB-PROOF-ACCESS-ENDPOINT`; ACCESS-USER Adapter 3 is configured as access VLAN 10. The endpoint still needs its static address and route. See the [as-built record](../configs/virtualbox/osl-user-endpoint.md). |
+| 6 | Validate the path | VLAN tagging and OVS forwarding are demonstrated; endpoint reaches its gateway and outbound Internet through OPNsense; prohibited management/inbound access is checked. | **In progress** — Switch VLAN settings and OPNsense gateway are configured, but endpoint-to-gateway, Internet, and prohibited-access checks remain. See [endpoint baseline validation](../validation/endpoint-baseline-2026-12-17.md). |
+| 7 | Record the result | Sanitized as-built settings and test results are saved; the topology and wiki reflect what actually worked and any known limits. | **In progress** — Switch VLAN settings and OPNsense gateway are recorded; final evidence depends on endpoint and policy tests. |
 
 I’ll call **Stage 1 complete** only after Tasks 1–7 are done, the expected and prohibited behavior has been tested, and the configuration and validation records are updated. Inter-VLAN isolation tests belong to Stage 2, when we add another zone.
 
@@ -40,16 +40,16 @@ Adapter 1 on each switch VM currently remains on per-VM NAT for temporary loopba
 |---|---|---|---|
 | Firewall to core | `LAB-PROOF-OPN-CORE` | OPNsense Adapter 2 | CORE-DIST Adapter 3 |
 | Core to access | `LAB-PROOF-CORE-ACCESS` | CORE-DIST Adapter 2 | ACCESS-USER Adapter 2 |
-| Access to endpoint | `LAB-PROOF-ACCESS-ENDPOINT` | ACCESS-USER Adapter 3 | Linux endpoint Adapter 1 |
+| Access to endpoint | `LAB-PROOF-ACCESS-ENDPOINT` | ACCESS-USER Adapter 3 | OSL-USER-ENDPOINT Adapter 2 |
 
 Correction to the proposed cable table: the actual CORE-DIST-to-ACCESS-USER link uses ACCESS-USER Adapter 2, not Adapter 1, as confirmed in VirtualBox. Every Internal Network name represents one cable and should have exactly two attached VM adapters. OPNsense Adapter 1 uses per-VM NAT for WAN; the switch VMs' NAT adapters are setup-only management links and must not be bridged into the data path.
 
 ## VLAN behavior to learn
 
-- VLAN 10 is carried tagged on the OPNsense-to-core and core-to-access trunks.
-- The access switch endpoint port presents VLAN 10 as untagged Ethernet to the Linux endpoint.
-- OPNsense has a VLAN 10 interface on its trunk and will be the endpoint's proposed gateway, `10.60.10.1`.
-- The endpoint's candidate address is `10.60.10.100/24`; configure this only after confirming the VLAN path and gateway plan.
+- VLAN 10 is configured as tagged on the OPNsense-to-core and core-to-access trunks (`trunks: [10]`).
+- The access switch endpoint port is configured for VLAN 10 (`tag: 10`) and presents untagged Ethernet to the Linux endpoint.
+- OPNsense has LAN on `le1_vlan10` (parent `le1`) at `10.60.10.1/24`.
+- The endpoint's planned address is `10.60.10.100/24`; its static address and gateway route are still to be configured.
 - Open vSwitch forwards frames between its separate VirtualBox adapter segments. If two VMs attach directly to the same Internal Network, they bypass the switch VM and that does not prove OVS switching.
 
 Switch adapter Promiscuous Mode must be set to **Allow All** where needed for OVS to receive frames addressed to downstream devices. We will record and test the exact setting on this VirtualBox build.

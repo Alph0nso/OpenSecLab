@@ -19,14 +19,25 @@ Initial address and route observation for `OSL-USER-ENDPOINT`, before VLAN 10 is
 - A subsequent endpoint check confirmed `enp0s8` now has both `192.168.1.10/24` (the temporary manual address) and `192.168.1.168/24` (a DHCP address). The IPv4 route table includes a DHCP-provided default route via `192.168.1.1` with source `192.168.1.168`, plus the connected `192.168.1.0/24` route. The `.168` address matches the source seen in the OPNsense ARP capture.
 - The temporary `192.168.1.10/24` address was removed; the endpoint then showed only `192.168.1.168/24` on `enp0s8`. The subsequent ping targeted `192.168.1.10`, not the OPNsense gateway `192.168.1.1`, so that result is not a gateway reachability test.
 - After removing the temporary address, the user retried the ping to `192.168.1.1` and again reported 100% packet loss. The endpoint now has one clear DHCP source address, so this is a valid failed ICMP gateway test.
-- The user reports setting Promiscuous Mode to **Deny** on OPNsense Adapter 2 and OSL-USER-ENDPOINT Adapter 1, after which `ping -c 3 192.168.1.1` from the endpoint succeeded. The exact reply lines and RTT were not captured. This is a pass for the temporary untagged endpoint-to-OPNsense baseline; it does not validate VLAN 10 or Internet/policy behavior.
-- An OPNsense capture using `tcpdump -ni le1 icmp` was active while the endpoint ping ran. It ended with `0 packets captured`, `4 packets received by filter`, and `0 packets dropped by kernel`; no ICMP lines were shown. Thus the capture did not observe the endpoint's echo requests or replies on OPNsense LAN. The next check is at ACCESS-USER's endpoint-facing port.
-- A capture using `tcpdump -ni enp0s9 icmp` on ACCESS-USER was also run during the endpoint ping and showed no packets captured. The ICMP request has not been observed at either the access edge or OPNsense; confirm the endpoint NIC-to-VirtualBox-adapter mapping and internal network attachment before changing OVS or firewall settings.
+- The user initially reported setting Promiscuous Mode to **Deny** on OPNsense Adapter 2 and endpoint Adapter 1 before the ping began succeeding. Later VirtualBox output showed endpoint Adapter 1 disabled (`nic1=none`), so that change did not affect the active endpoint path; the exact cause of the improvement is not established. The successful ping is user-reported; its packet output and RTT were not captured.
+- Before the VirtualBox setting changes, synchronized captures on OPNsense `le1` and ACCESS-USER `enp0s9` showed no ICMP packets during the failed ping. These are pre-fix observations; the endpoint path later passed an untagged ping.
 
+- `VBoxManage showvminfo --machinereadable` confirmed all three Internal Network pairs have matching names and both ends cable-connected: OPNsense Adapter 2/Core Adapter 3 (`LAB-PROOF-OPN-CORE`), Core Adapter 2/Access Adapter 2 (`LAB-PROOF-CORE-ACCESS`), and Access Adapter 3/endpoint Adapter 2 (`LAB-PROOF-ACCESS-ENDPOINT`). Endpoint Adapter 1 is disabled; Adapter 2 MAC matches guest `enp0s8`.
+- After the cable pairing was confirmed, the user reports a successful untagged ping from the endpoint to `192.168.1.1`. The user-reported Deny setting on endpoint Adapter 1 did not affect the active data path because Adapter 1 is disabled; the cause of the ping becoming successful is not isolated to one setting.
 ## Result
 
-**Pass — temporary untagged ICMP gateway baseline.** After setting Promiscuous Mode to **Deny** on OPNsense Adapter 2 and endpoint Adapter 1, the user reports that the endpoint ping to OPNsense `192.168.1.1` succeeds. DHCP/ARP also succeeded. Earlier failed captures predate this setting change. Exact ping output and remaining adapter attachment details still need to be recorded. VLAN 10, Internet access, and policy-denial checks remain unvalidated.
+**Pass — temporary untagged ICMP gateway baseline.** The user reports that the endpoint ping to OPNsense `192.168.1.1` succeeds. DHCP/ARP also succeeded. Exact ping output and RTT were not captured. VLAN 10, Internet access, and policy-denial checks remain unvalidated.
+
+## VLAN 10 configuration checkpoint
+
+- On ACCESS-USER, user-provided `ovs-vsctl show` output showed `enp0s8` with `trunks: [10]` and `enp0s9` with `tag: 10`. The latter is the endpoint-facing access port.
+- On CORE-DIST, user-provided `ovs-vsctl show` output showed `enp0s8` and `enp0s9` with `trunks: [10]`.
+- OPNsense console output showed WAN `le0` using DHCPv4 `10.0.2.15/24` and DHCPv6, and LAN `le1_vlan10` at `10.60.10.1/24`.
+- The OPNsense console displayed the HTTPS URL `https://10.60.10.1`. Browser access was not tested.
+- These observations confirm the VLAN configuration exists on both OVS switches and OPNsense. They do not yet prove that endpoint frames traverse the tagged trunks or that the endpoint can reach its gateway.
+
+**Result — configuration checkpoint passed; dataplane validation pending.** VLAN 10's access-port, trunk, and gateway settings are configured. No post-change endpoint ping or packet capture has yet been recorded.
 
 ## Next evidence
 
-Compare the endpoint guest MAC for `enp0s8` with its VirtualBox adapter configuration. Confirm that adapter's Internal Network exactly matches ACCESS-USER Adapter 3 (`LAB-PROOF-ACCESS-ENDPOINT`). Do not change VLAN or firewall settings until the endpoint-to-access attachment is verified.
+Configure endpoint `enp0s8` as `10.60.10.100/24` with default gateway `10.60.10.1`. Validate gateway reachability, outbound Internet through OPNsense, and the intended management/inbound restrictions. Capture the relevant command output and packet evidence before marking the path validated.
