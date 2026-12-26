@@ -36,8 +36,16 @@ Initial address and route observation for `OSL-USER-ENDPOINT`, before VLAN 10 is
 - The OPNsense console displayed the HTTPS URL `https://10.60.10.1`. Browser access was not tested.
 - These observations confirm the VLAN configuration exists on both OVS switches and OPNsense. They do not yet prove that endpoint frames traverse the tagged trunks or that the endpoint can reach its gateway.
 
-**Result — configuration checkpoint passed; dataplane validation pending.** VLAN 10's access-port, trunk, and gateway settings are configured. No post-change endpoint ping or packet capture has yet been recorded.
+**Result — configuration checkpoint passed.** VLAN 10's access-port, trunk, and gateway settings are configured. The later endpoint ping result is recorded below; no packet capture has been taken after the VLAN change.
+
+## VLAN 10 endpoint gateway check
+
+- The endpoint's IPv4 address was set temporarily to `10.60.10.100/24` on `enp0s8`, and its default route was set via `10.60.10.1` on that interface.
+- The user reports `ping -c 4 10.60.10.1` completed with 0% packet loss. Exact output and RTT were not captured.
+- This confirms the user-observed endpoint-to-gateway path over VLAN 10. The address and route were applied with runtime `ip` commands and will not survive reboot until made persistent.
+
+**Result — VLAN 10 gateway ping passes (user-reported); persistent endpoint configuration and remaining path checks are pending.**
 
 ## Next evidence
 
-Configure endpoint `enp0s8` as `10.60.10.100/24` with default gateway `10.60.10.1`. Validate gateway reachability, outbound Internet through OPNsense, and the intended management/inbound restrictions. Capture the relevant command output and packet evidence before marking the path validated.
+Record a persistent endpoint network configuration. Then validate outbound Internet through OPNsense and the intended management/inbound restrictions. Capture the relevant command output and packet evidence before marking the path validated.
